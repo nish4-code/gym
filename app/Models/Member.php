@@ -1,0 +1,73 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\DocumentType;
+use App\Enums\MemberStatus;
+use App\Models\Concerns\BelongsToTenant;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class Member extends Model
+{
+    use BelongsToTenant, HasFactory, HasUuids, SoftDeletes;
+
+    protected $fillable = [
+        'tenant_id',
+        'first_name',
+        'last_name',
+        'document_type',
+        'document_number',
+        'email',
+        'phone',
+        'birthdate',
+        'gender',
+        'address',
+        'emergency_contact_name',
+        'emergency_contact_phone',
+        'notes',
+        'status',
+        'joined_at',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'birthdate' => 'date',
+            'joined_at' => 'date',
+            'status' => MemberStatus::class,
+            'document_type' => DocumentType::class,
+        ];
+    }
+
+    public function memberships(): HasMany
+    {
+        return $this->hasMany(Membership::class);
+    }
+
+    public function activeMemberships(): HasMany
+    {
+        return $this->memberships()
+            ->where('status', '!=', 'cancelled')
+            ->whereDate('ends_on', '>=', now()->toDateString())
+            ->orderByDesc('ends_on');
+    }
+
+    public function currentMembership(): ?Membership
+    {
+        return $this->activeMemberships()->first();
+    }
+
+    public function fullName(): string
+    {
+        return trim("{$this->first_name} {$this->last_name}");
+    }
+
+    public function isActive(): bool
+    {
+        return $this->status === MemberStatus::Active;
+    }
+}

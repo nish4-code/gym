@@ -1,0 +1,256 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\InvoiceStatus;
+use App\Enums\PaymentMethod;
+use App\Models\Invoice;
+use App\Models\Member;
+use App\Models\Payment;
+use App\Models\Plan;
+use App\Models\SuperAdmin;
+use App\Models\Tenant;
+use App\Models\User;
+use App\Support\TenantContext;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\TestCase;
+
+class CentralPanelTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function tearDown(): void
+    {
+        TenantContext::clear();
+        parent::tearDown();
+    }
+
+    public function test_superadmin_can_login(): void
+    {
+        $admin = SuperAdmin::create([
+            'name' => 'Super Admin',
+            'email' => 'admin@pulso.test',
+            'password' => 'password',
+        ]);
+
+        $response = $this->post('/central/login', [
+            'email' => 'admin@pulso.test',
+            'password' => 'password',
+        ]);
+
+        $response->assertRedirect('/central');
+        $this->assertAuthenticatedAs($admin, 'superadmin');
+    }
+
+    public function test_superadmin_can_create_a_tenant(): void
+    {
+        $plan = $this->plan();
+        $admin = $this->superAdmin();
+
+        $response = $this->actingAs($admin, 'superadmin')->post('/central/tenants', [
+            'name' => 'Gimnasio Norte',
+            'slug' => 'gimnasio-norte',
+            'domain' => 'norte.localhost',
+            'plan_id' => $plan->id,
+            'admin_name' => 'Carla Mendez',
+            'admin_email' => 'carla@norte.test',
+            'admin_password' => 'password123',
+            'admin_password_confirmation' => 'password123',
+            'modules' => ['members', 'payments'],
+        ]);
+
+        $response->assertRedirect();
+
+        $tenant = Tenant::where('slug', 'gimnasio-norte')->firstOrFail();
+
+        $this->assertSame('pending', $tenant->status);
+        $this->assertSame(['members', 'payments'], $tenant->modules);
+        $this->assertDatabaseHas('users', [
+            'tenant_id' => $tenant->id,
+            'email' => 'carla@norte.test',
+            'role' => 'admin',
+        ]);
+        $this->assertDatabaseHas('audit_logs', [
+            'tenant_id' => $tenant->id,
+            'action' => 'tenant.created',
+        ]);
+    }
+
+    public function test_tenant_cannot_access_the_central_panel(): void
+    {
+        $tenant = $this->tenant();
+        $user = $this->user($tenant);
+
+        $this->actingAs($user)->get('/central')->assertRedirect('/central/login');
+        $this->get('http://demo.localhost/central')->assertNotFound();
+    }
+
+    public function test_central_panel_requires_a_superadmin(): void
+    {
+        $this->get('/central')->assertRedirect('/central/login');
+    }
+
+    public function test_suspended_tenant_blocks_access(): void
+    {
+        $tenant = $this->tenant();
+        $user = $this->user($tenant);
+        $tenant->update(['status' => 'suspended']);
+
+        $this->actingAs($user)
+            ->get('http://demo.localhost/app')
+            ->assertStatus(403)
+            ->assertInertia(fn (Assert $page) => $page->component('tenant/suspended'));
+    }
+
+    public function test_tenant_dashboard_loads_for_its_own_user(): void
+    {
+        $tenant = $this->tenant();
+        $user = $this->user($tenant);
+
+        $this->actingAs($user)
+            ->get('http://demo.localhost/app')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('tenant/dashboard')
+                ->where('tenant.id', $tenant->id)
+                ->where('user.email', $user->email));
+    }
+
+    public function test_user_cannot_login_to_another_tenant(): void
+    {
+        $tenantA = $this->tenant(['slug' => 'tenant-a', 'domain' => 'tenant-a.localhost']);
+        $tenantB = $this->tenant(['slug' => 'tenant-b', 'domain' => 'tenant-b.localhost']);
+        $user = $this->user($tenantA);
+
+        $this->post('http://tenant-b.localhost/login', [
+            'email' => $user->email,
+            'password' => 'password',
+        ])->assertSessionHasErrors('email');
+
+        $this->assertGuest();
+    }
+
+    public function test_user_scope_isolates_tenants(): void
+    {
+        $tenantA = $this->tenant(['slug' => 'tenant-a', 'domain' => 'tenant-a.localhost']);
+        $tenantB = $this->tenant(['slug' => 'tenant-b', 'domain' => 'tenant-b.localhost']);
+        $this->user($tenantA, ['email' => 'a@demo.test']);
+        $this->user($tenantB, ['email' => 'b@demo.test']);
+
+        TenantContext::set($tenantA);
+
+        $this->assertSame(1, User::count());
+        $this->assertSame(2, User::withoutGlobalScope('tenant')->count());
+    }
+
+    public function test_central_dashboard_shares_global_metrics(): void
+    {
+        $plan = $this->plan();
+        $tenantA = $this->tenant([
+            'slug' => 'demo',
+            'domain' => 'demo.localhost',
+            'plan_id' => $plan->id,
+            'modules' => ['members', 'payments'],
+        ]);
+        $tenantB = Tenant::create([
+            'name' => 'Gimnasio Norte',
+            'slug' => 'norte',
+            'domain' => 'norte.localhost',
+            'status' => 'pending',
+            'modules' => ['members'],
+        ]);
+        $admin = $this->superAdmin();
+        $member = Member::create([
+            'tenant_id' => $tenantA->id,
+            'first_name' => 'Laura',
+            'last_name' => 'Sanchez',
+            'document_type' => 'dni',
+            'document_number' => '12345678A',
+            'email' => 'laura@demo.test',
+            'phone' => '600111222',
+            'status' => 'active',
+            'joined_at' => now()->toDateString(),
+        ]);
+        $invoice = Invoice::create([
+            'tenant_id' => $tenantA->id,
+            'member_id' => $member->id,
+            'number' => 'F-001',
+            'concept' => 'Cuota mensual',
+            'amount_cents' => 4500,
+            'issue_date' => now()->toDateString(),
+            'due_date' => now()->toDateString(),
+            'status' => InvoiceStatus::Paid->value,
+        ]);
+        Payment::create([
+            'tenant_id' => $tenantA->id,
+            'invoice_id' => $invoice->id,
+            'member_id' => $member->id,
+            'amount_cents' => 4500,
+            'method' => PaymentMethod::Cash->value,
+            'paid_at' => now(),
+        ]);
+
+        $this->actingAs($admin, 'superadmin')
+            ->get('/central')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('central/dashboard')
+                ->where('stats.tenants', 2)
+                ->where('stats.active', 1)
+                ->where('stats.pending', 1)
+                ->where('stats.members', 1)
+                ->where('stats.collected_cents', 4500)
+                ->where('stats.mrr_cents', 9900)
+                ->where('stats.new_tenants', 2)
+                ->where('moduleAdoption.0.key', 'members')
+                ->where('moduleAdoption.0.tenants', 2)
+                ->where('moduleAdoption.1.key', 'payments')
+                ->where('moduleAdoption.1.tenants', 1));
+
+        $this->assertSame('pending', $tenantB->fresh()->status);
+    }
+
+    private function plan(): Plan
+    {
+        return Plan::create([
+            'name' => 'Pro',
+            'slug' => 'pro',
+            'price_cents' => 9900,
+            'max_users' => 10,
+            'max_members' => 500,
+            'modules' => ['members', 'payments', 'classes'],
+        ]);
+    }
+
+    private function superAdmin(): SuperAdmin
+    {
+        return SuperAdmin::create([
+            'name' => 'Super Admin',
+            'email' => 'admin@pulso.test',
+            'password' => 'password',
+        ]);
+    }
+
+    private function tenant(array $attributes = []): Tenant
+    {
+        return Tenant::create(array_merge([
+            'name' => 'Gimnasio Demo',
+            'slug' => 'demo',
+            'domain' => 'demo.localhost',
+            'status' => 'active',
+            'modules' => ['members', 'payments'],
+        ], $attributes));
+    }
+
+    private function user(Tenant $tenant, array $attributes = []): User
+    {
+        return User::create(array_merge([
+            'tenant_id' => $tenant->id,
+            'name' => 'Admin Demo',
+            'email' => 'admin@demo.test',
+            'password' => 'password',
+            'role' => 'admin',
+        ], $attributes));
+    }
+}
