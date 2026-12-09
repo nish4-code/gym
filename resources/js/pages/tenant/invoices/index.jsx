@@ -11,6 +11,7 @@ import {
     Plus,
     Receipt,
     Search,
+    ShoppingBag,
     Smartphone,
     Split,
     Trash2,
@@ -406,7 +407,16 @@ function QuickPayDialog({ invoice, methods, onClose }) {
     );
 }
 
-export default function InvoicesIndex({ invoices, filters, statuses, methods, stats, can_manage, can_manage_cash }) {
+export default function InvoicesIndex({
+    invoices,
+    filters,
+    statuses,
+    methods,
+    stats,
+    income_summary,
+    can_manage,
+    can_manage_cash,
+}) {
     const [search, setSearch] = useState(filters.search ?? '');
     const [status, setStatus] = useState(filters.status ?? '');
     const [payingInvoice, setPayingInvoice] = useState(null);
@@ -439,6 +449,12 @@ export default function InvoicesIndex({ invoices, filters, statuses, methods, st
                 description="Cobra en un clic con Efectivo, Yape, Plin, Tarjeta o pago mixto. Los cobros en efectivo se suman a la caja abierta."
                 actions={
                     <>
+                        <Button variant="outline" asChild>
+                            <Link href="/app/pos">
+                                <ShoppingBag className="size-4" />
+                                Punto de venta
+                            </Link>
+                        </Button>
                         {can_manage_cash && (
                             <Button variant="outline" asChild>
                                 <Link href="/app/cash">
@@ -488,6 +504,39 @@ export default function InvoicesIndex({ invoices, filters, statuses, methods, st
                     },
                 ]}
             />
+
+            {income_summary && (
+                <div className="mt-4 rounded-xl border bg-card p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                            Ingresos consolidados del mes por metodo de pago
+                        </p>
+                        <span className="text-xs text-muted-foreground">
+                            Hoy: <strong className="text-foreground">{formatCurrency(income_summary.today_total_cents)}</strong> ·
+                            Mes: <strong className="text-foreground">{formatCurrency(income_summary.month_total_cents)}</strong>
+                            {' '}(Membresias {formatCurrency(income_summary.month_memberships_cents)} + POS {formatCurrency(income_summary.month_pos_cents)})
+                        </span>
+                    </div>
+                    <div className="mt-2.5 grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
+                        {income_summary.by_method.map((item) => {
+                            const Icon = methodIcons[item.method] ?? Wallet;
+
+                            return (
+                                <div key={item.method} className="rounded-lg border bg-muted/25 px-3 py-2">
+                                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                        <Icon className="size-3.5 text-primary" />
+                                        <span>{item.label}</span>
+                                    </div>
+                                    <p className="mt-1 text-sm font-semibold">{formatCurrency(item.month_cents)}</p>
+                                    <p className="text-[11px] text-muted-foreground">
+                                        Hoy: {formatCurrency(item.today_cents)}
+                                    </p>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+            )}
 
             <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3">
                 <form

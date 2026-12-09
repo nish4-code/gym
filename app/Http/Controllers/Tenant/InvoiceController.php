@@ -9,6 +9,7 @@ use App\Models\Invoice;
 use App\Models\Member;
 use App\Models\Payment;
 use App\Support\AuditLogger;
+use App\Support\IncomeSummary;
 use App\Support\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -84,6 +85,7 @@ class InvoiceController extends Controller
                 'collected_cents' => (int) Payment::where('paid_at', '>=', now()->startOfMonth())->sum('amount_cents'),
                 'total' => Invoice::count(),
             ],
+            'income_summary' => IncomeSummary::current(),
             'can_manage' => $request->user()->can('create', Invoice::class),
             'can_manage_cash' => $request->user()->role->canManageCash(),
         ]);

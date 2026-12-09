@@ -418,6 +418,41 @@ class TenantMembersTest extends TestCase
                 ->where('members.data.0.id', $expiringMember->id));
     }
 
+    public function test_member_show_includes_monthly_attendance_calendar(): void
+    {
+        $tenant = $this->tenant();
+        $reception = $this->user($tenant, 'reception');
+        $plan = $this->membershipPlan($tenant);
+        $member = $this->member($tenant, [
+            'document_number' => '70000099',
+            'joined_at' => now()->subDays(10)->toDateString(),
+        ]);
+
+        $this->membership($tenant, $member, $plan, [
+            'starts_on' => now()->startOfMonth()->toDateString(),
+            'ends_on' => now()->endOfMonth()->toDateString(),
+        ]);
+
+        AccessLog::create([
+            'tenant_id' => $tenant->id,
+            'member_id' => $member->id,
+            'registered_by' => $reception->id,
+            'direction' => 'in',
+            'method' => 'qr',
+            'granted' => true,
+            'checked_in_at' => now()->startOfMonth()->addHours(9),
+        ]);
+
+        $this->actingAs($reception)
+            ->get("http://demo.localhost/app/members/{$member->id}?month=".now()->format('Y-m'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('attendance_calendar.month', now()->format('Y-m'))
+                ->where('attendance_calendar.stats.attended_days', 1)
+                ->where('attendance_calendar.days.0.status', 'attended')
+                ->has('attendance_calendar.days.0.entries', 1));
+    }
+
     private function plan(array $attributes = []): Plan
     {
         return Plan::create(array_merge([

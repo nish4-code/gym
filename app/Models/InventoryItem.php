@@ -22,8 +22,10 @@ class InventoryItem extends Model
         'stock',
         'min_stock',
         'unit_cost_cents',
+        'sale_price_cents',
         'supplier',
         'is_active',
+        'is_sellable',
     ];
 
     protected function casts(): array
@@ -32,7 +34,9 @@ class InventoryItem extends Model
             'stock' => 'integer',
             'min_stock' => 'integer',
             'unit_cost_cents' => 'integer',
+            'sale_price_cents' => 'integer',
             'is_active' => 'boolean',
+            'is_sellable' => 'boolean',
         ];
     }
 

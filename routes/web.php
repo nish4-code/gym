@@ -22,6 +22,7 @@ use App\Http\Controllers\Tenant\MembershipController;
 use App\Http\Controllers\Tenant\MembershipPlanController;
 use App\Http\Controllers\Tenant\OperationsController;
 use App\Http\Controllers\Tenant\PaymentController;
+use App\Http\Controllers\Tenant\PosController;
 use App\Http\Controllers\Tenant\ReportController;
 use App\Http\Controllers\Tenant\TeamController;
 use App\Http\Middleware\EnsureTenantExists;
@@ -147,6 +148,11 @@ Route::middleware(EnsureTenantExists::class)->group(function () {
             Route::post('/app/cash', [CashSessionController::class, 'open'])->name('tenant.cash.open');
             Route::post('/app/cash/movements', [CashSessionController::class, 'storeMovement'])->name('tenant.cash.movements.store');
             Route::post('/app/cash/{cashSession}/close', [CashSessionController::class, 'close'])->name('tenant.cash.close');
+
+            Route::get('/app/pos', [PosController::class, 'index'])->name('tenant.pos.index');
+            Route::post('/app/pos/products', [PosController::class, 'storeProduct'])->name('tenant.pos.products.store');
+            Route::patch('/app/pos/products/{item}', [PosController::class, 'updateProduct'])->name('tenant.pos.products.update');
+            Route::post('/app/pos/sales', [PosController::class, 'storeSale'])->name('tenant.pos.sales.store');
         });
     });
 });

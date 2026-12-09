@@ -176,6 +176,7 @@ class MemberController extends Controller
         $member->load(['memberships' => fn ($query) => $query->with('plan')->orderByDesc('starts_on')]);
         $current = $member->currentMembership();
         $actor = $request->user();
+        $monthParam = $request->string('month')->toString();
 
         return Inertia::render('tenant/members/show', [
             'member' => [
@@ -190,6 +191,7 @@ class MemberController extends Controller
             ],
             'current_membership' => $current ? $this->membershipData($current) : null,
             'history' => $member->memberships->map(fn (Membership $membership) => $this->membershipData($membership)),
+            'attendance_calendar' => $this->attendanceCalendar($member, $monthParam),
             'plans' => $this->planOptions(),
             'can_update' => $actor->can('update', $member),
             'can_delete' => $actor->can('delete', $member),
@@ -399,6 +401,119 @@ class MemberController extends Controller
             'expiring_soon' => $this->filteredMembersQuery('', '', 'expiring_soon')->count(),
             'expired' => $this->filteredMembersQuery('', '', 'expired')->count(),
             'active_recent' => $this->filteredMembersQuery('', '', 'active_recent')->count(),
+        ];
+    }
+
+    private function attendanceCalendar(Member $member, string $monthParam): array
+    {
+        $monthDate = preg_match('/^\d{4}-\d{2}$/', $monthParam)
+            ? Carbon::createFromFormat('Y-m', $monthParam)->startOfMonth()
+            : now()->startOfMonth();
+
+        $start = $monthDate->copy()->startOfMonth();
+        $end = $monthDate->copy()->endOfMonth();
+        $today = now()->startOfDay();
+
+        $logsByDate = $member->accessLogs()
+            ->with('session.gymClass')
+            ->whereBetween('checked_in_at', [$start->toDateTimeString(), $end->toDateTimeString()])
+            ->orderBy('checked_in_at')
+            ->get()
+            ->groupBy(fn ($log) => $log->checked_in_at->toDateString());
+
+        $validMemberships = $member->memberships
+            ->filter(fn (Membership $membership) => $membership->status !== MembershipStatus::Cancelled);
+
+        $monthsEs = [
+            1 => 'Enero',
+            2 => 'Febrero',
+            3 => 'Marzo',
+            4 => 'Abril',
+            5 => 'Mayo',
+            6 => 'Junio',
+            7 => 'Julio',
+            8 => 'Agosto',
+            9 => 'Septiembre',
+            10 => 'Octubre',
+            11 => 'Noviembre',
+            12 => 'Diciembre',
+        ];
+
+        $days = [];
+        $attendedDays = 0;
+        $missedDays = 0;
+        $deniedDays = 0;
+
+        for ($cursor = $start->copy(); $cursor->lte($end); $cursor->addDay()) {
+            $dateString = $cursor->toDateString();
+            $dayLogs = $logsByDate->get($dateString, collect());
+
+            $hasGrantedIn = $dayLogs->contains(
+                fn ($log) => $log->granted && $log->direction === AccessDirection::In,
+            );
+            $hasDenied = $dayLogs->contains(fn ($log) => ! $log->granted);
+            $coveredByPlan = $validMemberships->contains(
+                fn (Membership $membership) => $cursor->betweenIncluded(
+                    $membership->starts_on->copy()->startOfDay(),
+                    $membership->ends_on->copy()->startOfDay(),
+                ),
+            );
+
+            if ($hasGrantedIn) {
+                $status = 'attended';
+                $attendedDays++;
+            } elseif ($hasDenied) {
+                $status = 'denied';
+                $deniedDays++;
+            } elseif ($cursor->gt($today)) {
+                $status = 'upcoming';
+            } elseif ($coveredByPlan) {
+                if ($cursor->equalTo($today)) {
+                    $status = 'upcoming';
+                } else {
+                    $status = 'missed';
+                    $missedDays++;
+                }
+            } else {
+                $status = 'no_plan';
+            }
+
+            $days[] = [
+                'date' => $dateString,
+                'day' => $cursor->day,
+                'weekday' => $cursor->dayOfWeekIso,
+                'status' => $status,
+                'is_today' => $cursor->equalTo($today),
+                'covered_by_plan' => $coveredByPlan,
+                'entries' => $dayLogs->map(fn ($log) => [
+                    'id' => $log->id,
+                    'time' => $log->checked_in_at->format('H:i'),
+                    'direction' => $log->direction->value,
+                    'direction_label' => $log->direction->label(),
+                    'method_label' => $log->method->label(),
+                    'granted' => (bool) $log->granted,
+                    'reason' => $log->reason,
+                    'class_name' => $log->session?->gymClass?->name,
+                ])->values()->all(),
+            ];
+        }
+
+        $evaluated = $attendedDays + $missedDays;
+        $attendanceRate = $evaluated > 0 ? (int) round(($attendedDays / $evaluated) * 100) : 0;
+
+        return [
+            'month' => $start->format('Y-m'),
+            'month_label' => ($monthsEs[$start->month] ?? $start->format('F')).' '.$start->year,
+            'prev_month' => $start->copy()->subMonth()->format('Y-m'),
+            'next_month' => $start->copy()->addMonth()->format('Y-m'),
+            'current_month' => now()->format('Y-m'),
+            'stats' => [
+                'attended_days' => $attendedDays,
+                'missed_days' => $missedDays,
+                'denied_days' => $deniedDays,
+                'attendance_rate' => $attendanceRate,
+            ],
+            'days' => $days,
         ];
     }
 

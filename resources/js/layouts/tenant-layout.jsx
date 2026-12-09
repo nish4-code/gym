@@ -20,6 +20,7 @@ import {
     Pin,
     Search,
     ShieldCheck,
+    ShoppingBag,
     Users,
     Wallet,
     Wrench,
@@ -178,6 +179,8 @@ function buildNavGroups(tenant, permissions) {
             items: [
                 modules.includes('payments') &&
                     permissions.view_billing && { label: 'Cobros', href: '/app/invoices', icon: Wallet },
+                modules.includes('payments') &&
+                    permissions.view_billing && { label: 'Punto de venta', href: '/app/pos', icon: ShoppingBag },
                 modules.includes('classes') &&
                     permissions.view_classes && { label: 'Clases', href: '/app/classes', icon: CalendarCheck },
                 modules.includes('access') &&
