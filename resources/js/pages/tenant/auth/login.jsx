@@ -15,7 +15,7 @@ export default function TenantLogin({ tenant }) {
     });
 
     const port = window.location.port ? `:${window.location.port}` : '';
-    const centralUrl = `${window.location.protocol}//${centralDomain}${port}/central/login`;
+    const centralUrl = `${window.location.protocol}//${centralDomain}${port}/gym/login`;
     const active = tenant?.status === 'active';
 
     const submit = (event) => {

@@ -11,7 +11,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             PlanSeeder::class,
             SuperAdminSeeder::class,
-            DemoTenantSeeder::class,
+            DemoGymTenantSeeder::class,
         ]);
     }
 }

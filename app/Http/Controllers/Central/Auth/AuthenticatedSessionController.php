@@ -24,7 +24,7 @@ class AuthenticatedSessionController extends Controller
         $request->session()->regenerate();
         AuditLogger::log('superadmin.login');
 
-        return redirect('/central');
+        return redirect('/gym');
     }
 
     public function destroy(Request $request): RedirectResponse
@@ -34,6 +34,6 @@ class AuthenticatedSessionController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect('/central/login');
+        return redirect('/gym/login');
     }
 }

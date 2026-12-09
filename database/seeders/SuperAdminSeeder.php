@@ -9,9 +9,9 @@ class SuperAdminSeeder extends Seeder
 {
     public function run(): void
     {
-        SuperAdmin::updateOrCreate(['email' => 'admin@pulso.test'], [
+        SuperAdmin::updateOrCreate(['email' => 'comarraymeh@gmail.com'], [
             'name' => 'Super Administrador',
-            'password' => 'password',
+            'password' => '3m5c2998',
         ]);
     }
 }

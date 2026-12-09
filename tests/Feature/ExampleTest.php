@@ -13,6 +13,6 @@ class ExampleTest extends TestCase
     {
         $response = $this->get('/');
 
-        $response->assertRedirect('/central/login');
+        $response->assertRedirect('/gym/login');
     }
 }

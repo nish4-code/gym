@@ -58,7 +58,7 @@ class TenantController extends Controller
     {
         $tenant = $provisioner->provision($request->validated());
 
-        return redirect("/central/tenants/{$tenant->id}")
+        return redirect("/gym/tenants/{$tenant->id}")
             ->with('success', 'Cliente creado. Activa el sistema para permitir el acceso.');
     }
 

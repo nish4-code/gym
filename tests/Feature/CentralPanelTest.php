@@ -34,12 +34,12 @@ class CentralPanelTest extends TestCase
             'password' => 'password',
         ]);
 
-        $response = $this->post('/central/login', [
+        $response = $this->post('/gym/login', [
             'email' => 'admin@pulso.test',
             'password' => 'password',
         ]);
 
-        $response->assertRedirect('/central');
+        $response->assertRedirect('/gym');
         $this->assertAuthenticatedAs($admin, 'superadmin');
     }
 
@@ -48,7 +48,7 @@ class CentralPanelTest extends TestCase
         $plan = $this->plan();
         $admin = $this->superAdmin();
 
-        $response = $this->actingAs($admin, 'superadmin')->post('/central/tenants', [
+        $response = $this->actingAs($admin, 'superadmin')->post('/gym/tenants', [
             'name' => 'Gimnasio Norte',
             'slug' => 'gimnasio-norte',
             'domain' => 'norte.localhost',
@@ -82,13 +82,13 @@ class CentralPanelTest extends TestCase
         $tenant = $this->tenant();
         $user = $this->user($tenant);
 
-        $this->actingAs($user)->get('/central')->assertRedirect('/central/login');
-        $this->get('http://demo.localhost/central')->assertNotFound();
+        $this->actingAs($user)->get('/gym')->assertRedirect('/gym/login');
+        $this->get('http://demo.localhost/gym')->assertNotFound();
     }
 
     public function test_central_panel_requires_a_superadmin(): void
     {
-        $this->get('/central')->assertRedirect('/central/login');
+        $this->get('/gym')->assertRedirect('/gym/login');
     }
 
     public function test_suspended_tenant_blocks_access(): void
@@ -192,7 +192,7 @@ class CentralPanelTest extends TestCase
         ]);
 
         $this->actingAs($admin, 'superadmin')
-            ->get('/central')
+            ->get('/gym')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('central/dashboard')

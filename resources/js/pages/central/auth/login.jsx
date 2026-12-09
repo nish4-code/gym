@@ -18,7 +18,7 @@ export default function CentralLogin() {
 
     const submit = (event) => {
         event.preventDefault();
-        form.post('/central/login', {
+        form.post('/gym/login', {
             onFinish: () => form.reset('password'),
         });
     };

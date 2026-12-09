@@ -16,7 +16,7 @@ export default function TenantIndex({ tenants, filters, statuses }) {
 
     const submit = (event) => {
         event.preventDefault();
-        router.get('/central/tenants', { search, status }, { preserveState: true, replace: true });
+        router.get('/gym/tenants', { search, status }, { preserveState: true, replace: true });
     };
 
     return (
@@ -30,7 +30,7 @@ export default function TenantIndex({ tenants, filters, statuses }) {
                 description="Cada cliente es un gimnasio con su propio subdominio, plan, usuarios y modulos."
                 actions={
                     <Button asChild>
-                        <Link href="/central/tenants/create">
+                        <Link href="/gym/tenants/create">
                             <Plus className="size-4" />
                             Nuevo cliente
                         </Link>
@@ -82,7 +82,7 @@ export default function TenantIndex({ tenants, filters, statuses }) {
                             description="Ajusta los filtros o crea un cliente nuevo."
                             action={
                                 <Button size="sm" asChild>
-                                    <Link href="/central/tenants/create">
+                                    <Link href="/gym/tenants/create">
                                         <Plus className="size-4" />
                                         Nuevo cliente
                                     </Link>
@@ -122,7 +122,7 @@ export default function TenantIndex({ tenants, filters, statuses }) {
                                         </td>
                                         <td className="py-3 text-right">
                                             <Button variant="outline" size="sm" asChild>
-                                                <Link href={`/central/tenants/${tenant.id}`}>
+                                                <Link href={`/gym/tenants/${tenant.id}`}>
                                                     Abrir
                                                     <ArrowRight className="size-3.5" />
                                                 </Link>

@@ -26,7 +26,7 @@ export default function TenantShow({ tenant, modules, statuses }) {
     });
 
     const changeStatus = (status) => {
-        router.patch(`/central/tenants/${tenant.id}/status`, { status }, { preserveScroll: true });
+        router.patch(`/gym/tenants/${tenant.id}/status`, { status }, { preserveScroll: true });
     };
 
     const toggleModule = (module) => {
@@ -37,7 +37,7 @@ export default function TenantShow({ tenant, modules, statuses }) {
 
     const saveModules = (event) => {
         event.preventDefault();
-        moduleForm.patch(`/central/tenants/${tenant.id}/modules`, { preserveScroll: true });
+        moduleForm.patch(`/gym/tenants/${tenant.id}/modules`, { preserveScroll: true });
     };
 
     return (
@@ -45,7 +45,7 @@ export default function TenantShow({ tenant, modules, statuses }) {
             <Head title={tenant.name} />
 
             <Button variant="ghost" size="sm" asChild className="mb-4 -ml-2">
-                <Link href="/central/tenants">
+                <Link href="/gym/tenants">
                     <ArrowLeft className="size-4" />
                     Volver a clientes
                 </Link>

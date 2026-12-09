@@ -56,7 +56,7 @@ export default function TenantCreate({ plans, modules }) {
 
     const submit = (event) => {
         event.preventDefault();
-        form.post('/central/tenants');
+        form.post('/gym/tenants');
     };
 
     return (
@@ -65,7 +65,7 @@ export default function TenantCreate({ plans, modules }) {
 
             <section>
                 <Button variant="ghost" size="sm" asChild className="mb-4 -ml-2">
-                    <Link href="/central/tenants">
+                    <Link href="/gym/tenants">
                         <ArrowLeft className="size-4" />
                         Volver a clientes
                     </Link>
