@@ -97,6 +97,7 @@ Route::middleware(EnsureTenantExists::class)->group(function () {
 
         Route::middleware('module:access')->group(function () {
             Route::get('/app/access', [AccessController::class, 'index'])->name('tenant.access.index');
+            Route::get('/app/access/members', [AccessController::class, 'lookup'])->middleware('throttle:120,1')->name('tenant.access.members');
             Route::post('/app/access', [AccessController::class, 'store'])->name('tenant.access.store');
         });
 
@@ -150,6 +151,8 @@ Route::middleware(EnsureTenantExists::class)->group(function () {
             Route::post('/app/cash/{cashSession}/close', [CashSessionController::class, 'close'])->name('tenant.cash.close');
 
             Route::get('/app/pos', [PosController::class, 'index'])->name('tenant.pos.index');
+            Route::get('/app/pos/members', [PosController::class, 'lookupMembers'])->middleware('throttle:120,1')->name('tenant.pos.members');
+            Route::post('/app/pos/stock', [PosController::class, 'storeStock'])->name('tenant.pos.stock.store');
             Route::post('/app/pos/products', [PosController::class, 'storeProduct'])->name('tenant.pos.products.store');
             Route::patch('/app/pos/products/{item}', [PosController::class, 'updateProduct'])->name('tenant.pos.products.update');
             Route::post('/app/pos/sales', [PosController::class, 'storeSale'])->name('tenant.pos.sales.store');

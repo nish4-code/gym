@@ -11,7 +11,9 @@ use App\Models\AccessLog;
 use App\Models\ClassSession;
 use App\Models\Member;
 use App\Support\AuditLogger;
+use App\Support\MemberLookup;
 use App\Support\TenantContext;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -26,8 +28,6 @@ class AccessController extends Controller
 
         $date = $request->date('date') ?? now();
         $day = Carbon::parse($date)->startOfDay();
-        $todayStart = now()->startOfDay();
-        $todayEnd = now()->endOfDay();
         $search = $request->string('search')->toString();
 
         $logs = AccessLog::query()
@@ -55,37 +55,25 @@ class AccessController extends Controller
             ->latest('checked_in_at')
             ->first();
 
-        $todayLatestByMember = AccessLog::query()
-            ->whereBetween('checked_in_at', [$todayStart->toDateTimeString(), $todayEnd->toDateTimeString()])
-            ->where('granted', true)
-            ->orderByDesc('checked_in_at')
-            ->get()
-            ->unique('member_id')
-            ->keyBy('member_id');
+        $todayLatestByMember = $this->todayLatestByMember();
 
         $insideMemberIds = $todayLatestByMember
             ->filter(fn (AccessLog $log) => $log->direction === AccessDirection::In)
             ->keys()
             ->all();
 
-        $todayString = now()->toDateString();
-
-        $members = Member::query()
-            ->withExists(['memberships as has_active_membership' => fn ($query) => $query
-                ->where('status', '!=', 'cancelled')
-                ->whereDate('ends_on', '>=', $todayString)])
-            ->orderBy('last_name')
+        $insideMembers = Member::query()
+            ->whereIn('id', $insideMemberIds)
             ->orderBy('first_name')
-            ->get()
+            ->orderBy('last_name')
+            ->get(['id', 'first_name', 'last_name', 'document_number'])
             ->map(fn (Member $member) => [
                 'id' => $member->id,
                 'full_name' => $member->fullName(),
                 'document_number' => $member->document_number,
-                'is_active' => $member->isActive(),
-                'has_active_membership' => (bool) $member->has_active_membership,
-                'is_inside' => in_array($member->id, $insideMemberIds, true),
-                'qr_code' => 'PULSO:'.$member->document_number,
-            ]);
+                'checked_in_at' => $todayLatestByMember->get($member->id)?->checked_in_at?->toIso8601String(),
+            ])
+            ->values();
 
         $sessions = TenantContext::get()?->hasModule('classes')
             ? ClassSession::query()
@@ -120,7 +108,7 @@ class AccessController extends Controller
                 'class_name' => $log->session?->gymClass?->name,
                 'registered_by' => $log->registeredBy?->name,
             ]),
-            'members' => $members,
+            'inside_members' => $insideMembers,
             'sessions' => $sessions,
             'filters' => [
                 'date' => $day->toDateString(),
@@ -148,6 +136,33 @@ class AccessController extends Controller
         ]);
     }
 
+    public function lookup(Request $request): JsonResponse
+    {
+        $this->authorize('viewAny', AccessLog::class);
+
+        $term = $request->string('q')->toString();
+        $members = MemberLookup::search($term, 8);
+
+        if ($members->isEmpty()) {
+            return response()->json(['query' => $term, 'results' => []]);
+        }
+
+        $latest = $this->todayLatestByMember($members->pluck('id')->all());
+
+        return response()->json([
+            'query' => $term,
+            'results' => $members->map(function (Member $member) use ($latest) {
+                $log = $latest->get($member->id);
+
+                return [
+                    ...MemberLookup::present($member),
+                    'is_inside' => $log?->direction === AccessDirection::In,
+                    'last_check_in' => $log?->checked_in_at?->toIso8601String(),
+                ];
+            })->values(),
+        ]);
+    }
+
     public function store(StoreAccessLogRequest $request): RedirectResponse
     {
         $data = $request->validated();
@@ -155,7 +170,7 @@ class AccessController extends Controller
 
         if (! $member) {
             return back()->withErrors([
-                'code' => 'No se encontro ningun cliente con ese codigo QR o documento.',
+                'code' => 'No se encontró ningún cliente con ese código QR o documento.',
             ]);
         }
 
@@ -174,7 +189,7 @@ class AccessController extends Controller
                 $reason = 'Cliente inactivo';
             } elseif (! $membership) {
                 $granted = false;
-                $reason = 'Sin membresia vigente';
+                $reason = 'Sin membresía vigente';
             }
         }
 
@@ -218,13 +233,25 @@ class AccessController extends Controller
             return null;
         }
 
-        $cleaned = preg_replace('/^PULSO:/i', '', $raw) ?? $raw;
-        $cleaned = trim($cleaned);
+        $cleaned = MemberLookup::normalize($raw);
 
         return Member::query()
-            ->where('document_number', $cleaned)
-            ->orWhere('id', $cleaned)
+            ->where(fn ($query) => $query
+                ->where('document_number', $cleaned)
+                ->orWhere('id', $cleaned))
             ->first();
+    }
+
+    private function todayLatestByMember(?array $memberIds = null)
+    {
+        return AccessLog::query()
+            ->whereBetween('checked_in_at', [now()->startOfDay()->toDateTimeString(), now()->endOfDay()->toDateTimeString()])
+            ->where('granted', true)
+            ->when($memberIds !== null, fn ($query) => $query->whereIn('member_id', $memberIds))
+            ->orderByDesc('checked_in_at')
+            ->get()
+            ->unique('member_id')
+            ->keyBy('member_id');
     }
 
     private function inferDirection(Member $member): AccessDirection

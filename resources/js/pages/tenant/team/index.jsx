@@ -110,7 +110,7 @@ export default function TeamIndex({ members, roles, usage, can_create }) {
                     <div>
                         <p className="text-sm font-semibold">Miembros del equipo</p>
                         <p className="mt-0.5 text-xs text-muted-foreground">
-                            Roles disponibles: administrador, gerente, recepcion y entrenador.
+                            Roles disponibles: administrador, gerente, recepción y entrenador.
                         </p>
                     </div>
                     <Badge variant="outline">{members.length} cuentas</Badge>
@@ -119,7 +119,7 @@ export default function TeamIndex({ members, roles, usage, can_create }) {
                 {members.length === 0 ? (
                     <div className="p-4">
                         <div className="rounded-lg border border-dashed p-10 text-center">
-                            <p className="text-sm font-medium">Todavia no hay miembros en el equipo.</p>
+                            <p className="text-sm font-medium">Todavía no hay miembros en el equipo.</p>
                             <p className="mt-1 text-sm text-muted-foreground">Invita al primero para empezar.</p>
                         </div>
                     </div>
@@ -210,7 +210,7 @@ export default function TeamIndex({ members, roles, usage, can_create }) {
                     <div className="flex items-center gap-2">
                         <ShieldCheck className="size-4 text-primary" />
                         <span>
-                            El plan actual permite {usage.limit} usuarios. Amplia el plan para invitar mas miembros.
+                            El plan actual permite {usage.limit} usuarios. Amplia el plan para invitar más miembros.
                         </span>
                     </div>
                     <Button variant="outline" size="sm" asChild>
@@ -255,21 +255,21 @@ export default function TeamIndex({ members, roles, usage, can_create }) {
                                 {form.errors.email && <p className="text-xs text-destructive">{form.errors.email}</p>}
                             </div>
                             <div className="space-y-2">
-                                <Label htmlFor="password">Contrasena</Label>
+                                <Label htmlFor="password">Contraseña</Label>
                                 <Input
                                     id="password"
                                     type="password"
                                     autoComplete="new-password"
                                     value={form.data.password}
                                     onChange={(event) => form.setData('password', event.target.value)}
-                                    placeholder="Minimo 8 caracteres"
+                                    placeholder="Mínimo 8 caracteres"
                                 />
                                 {form.errors.password && (
                                     <p className="text-xs text-destructive">{form.errors.password}</p>
                                 )}
                             </div>
                             <div className="space-y-2">
-                                <Label htmlFor="password_confirmation">Confirmar contrasena</Label>
+                                <Label htmlFor="password_confirmation">Confirmar contraseña</Label>
                                 <Input
                                     id="password_confirmation"
                                     type="password"
@@ -278,7 +278,7 @@ export default function TeamIndex({ members, roles, usage, can_create }) {
                                     onChange={(event) =>
                                         form.setData('password_confirmation', event.target.value)
                                     }
-                                    placeholder="Repite la contrasena"
+                                    placeholder="Repite la contraseña"
                                 />
                             </div>
                         </div>

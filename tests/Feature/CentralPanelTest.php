@@ -234,6 +234,50 @@ class CentralPanelTest extends TestCase
             ->assertOk();
     }
 
+    public function test_database_seeder_populates_all_demo_gym_tables(): void
+    {
+        $this->seed(\Database\Seeders\DatabaseSeeder::class);
+        $this->seed(\Database\Seeders\DatabaseSeeder::class);
+
+        $tables = [
+            'plans',
+            'super_admins',
+            'tenants',
+            'users',
+            'membership_plans',
+            'members',
+            'memberships',
+            'invoices',
+            'payments',
+            'cash_sessions',
+            'cash_movements',
+            'gym_classes',
+            'class_sessions',
+            'class_bookings',
+            'access_logs',
+            'incidents',
+            'inventory_items',
+            'inventory_movements',
+            'pos_sales',
+            'pos_sale_items',
+            'checklist_templates',
+            'checklist_template_items',
+            'checklist_runs',
+            'checklist_run_items',
+            'announcements',
+            'announcement_reads',
+            'audit_logs',
+        ];
+
+        foreach ($tables as $table) {
+            $this->assertGreaterThan(0, \Illuminate\Support\Facades\DB::table($table)->count(), "Expected rows in {$table}");
+        }
+
+        $this->assertSame(1, \Illuminate\Support\Facades\DB::table('super_admins')->count());
+        $this->assertSame(1, \Illuminate\Support\Facades\DB::table('users')->count());
+        $this->assertSame(1, \Illuminate\Support\Facades\DB::table('tenants')->count());
+    }
+
     private function plan(): Plan
     {
         return Plan::create([

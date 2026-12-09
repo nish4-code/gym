@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 export const roleLabels = {
     admin: 'Administrador',
     manager: 'Gerente',
-    reception: 'Recepcion',
+    reception: 'Recepción',
     trainer: 'Entrenador',
     member: 'Socio',
 };

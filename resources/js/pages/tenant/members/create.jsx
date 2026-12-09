@@ -47,7 +47,7 @@ export default function MemberCreate({ plans, statuses, documentTypes, usage, to
                 </Badge>
                 <h1 className="text-3xl font-semibold tracking-tight">Nuevo socio</h1>
                 <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-                    Registra los datos del socio y, si lo deseas, asigna su primera membresia en el mismo alta.
+                    Registra los datos del socio y, si lo deseas, asigna su primera membresía en el mismo alta.
                 </p>
             </section>
 

@@ -90,7 +90,7 @@ export default function ReportsIndex({
                 icon={BarChart3}
                 eyebrow="Informes y KPIs"
                 title="Informes del gimnasio"
-                description="Evolucion de socios, cobros, clases y accesos del periodo seleccionado."
+                description="Evolución de socios, cobros, clases y accesos del periodo seleccionado."
                 actions={
                     <>
                         <div className="space-y-1.5">
@@ -148,13 +148,13 @@ export default function ReportsIndex({
                                 icon: Users,
                                 label: 'Socios activos',
                                 value: memberStats.active_members,
-                                detail: `${memberStats.memberships_started} membresias iniciadas`,
+                                detail: `${memberStats.memberships_started} membresías iniciadas`,
                             },
                             {
                                 icon: CalendarClock,
                                 label: 'Por vencer',
                                 value: memberStats.expiring_memberships,
-                                detail: 'Membresias que vencen en 7 dias',
+                                detail: 'Membresías que vencen en 7 días',
                                 tone: 'warning',
                             },
                             {
@@ -173,7 +173,7 @@ export default function ReportsIndex({
                     <SectionHeader
                         className="mt-6"
                         title="Cobros"
-                        description="Facturacion y cobros del periodo."
+                        description="Facturación y cobros del periodo."
                         actions={
                             <Button variant="outline" size="sm" asChild>
                                 <Link href="/app/invoices">
@@ -253,7 +253,7 @@ export default function ReportsIndex({
                             },
                             {
                                 icon: BarChart3,
-                                label: 'Ocupacion',
+                                label: 'Ocupación',
                                 value: `${classStats.occupancy}%`,
                                 detail: 'Reservas sobre aforo',
                                 tone: 'warning',
@@ -311,7 +311,7 @@ export default function ReportsIndex({
                                 icon: UserCheck,
                                 label: 'Afluencia media',
                                 value: (accessStats.entries / 30).toFixed(1),
-                                detail: 'Entradas por dia',
+                                detail: 'Entradas por día',
                             },
                         ]}
                     />
@@ -324,7 +324,7 @@ export default function ReportsIndex({
                         <div>
                             <p className="flex items-center gap-2 text-sm font-semibold">
                                 <TrendingUp className="size-4 text-primary" />
-                                Evolucion de los ultimos 6 meses
+                                Evolución de los últimos 6 meses
                             </p>
                             <p className="mt-0.5 text-xs text-muted-foreground">{metric.label} por mes.</p>
                         </div>
@@ -362,7 +362,7 @@ export default function ReportsIndex({
                     <div className="border-b px-4 py-3">
                         <p className="flex items-center gap-2 text-sm font-semibold">
                             <CalendarDays className="size-4 text-primary" />
-                            Clases con mas reservas
+                            Clases con más reservas
                         </p>
                         <p className="mt-0.5 text-xs text-muted-foreground">Ranking del periodo seleccionado.</p>
                     </div>
@@ -389,7 +389,7 @@ export default function ReportsIndex({
                         )}
                         {classStats && (
                             <div className="mt-4 rounded-lg border bg-muted/30 p-3 text-xs text-muted-foreground">
-                                Ocupacion media del {classStats.occupancy}% con {classStats.sessions} sesiones.
+                                Ocupación media del {classStats.occupancy}% con {classStats.sessions} sesiones.
                             </div>
                         )}
                     </div>
@@ -400,14 +400,14 @@ export default function ReportsIndex({
                 <div>
                     <h2 className="text-xl font-semibold tracking-tight">Alertas operativas</h2>
                     <p className="mt-1 text-sm text-muted-foreground">
-                        Situaciones que requieren atencion inmediata.
+                        Situaciones que requieren atención inmediata.
                     </p>
                 </div>
 
                 <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
                     <AlertPanel
                         icon={CalendarClock}
-                        title="Membresias por vencer"
+                        title="Membresías por vencer"
                         count={alerts.expiring.count}
                         tone="warning"
                     >

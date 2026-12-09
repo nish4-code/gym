@@ -70,8 +70,8 @@ export function MemberFields({
         <Section
             compact={compact}
             icon={CalendarClock}
-            title="Primera membresia"
-            description="Opcional. Puedes asignarla mas tarde desde la ficha."
+            title="Primera membresía"
+            description="Opcional. Puedes asignarla más tarde desde la ficha."
         >
             <div className="space-y-2">
                 <Label htmlFor="membership_plan_id">Plan</Label>
@@ -80,10 +80,10 @@ export function MemberFields({
                     value={form.data.membership_plan_id}
                     onChange={(event) => form.setData('membership_plan_id', event.target.value)}
                 >
-                    <option value="">Sin membresia inicial</option>
+                    <option value="">Sin membresía inicial</option>
                     {(plans ?? []).map((plan) => (
                         <option key={plan.id} value={plan.id}>
-                            {plan.name} - {formatCurrency(plan.price_cents)} / {plan.duration_days} dias
+                            {plan.name} - {formatCurrency(plan.price_cents)} / {plan.duration_days} días
                         </option>
                     ))}
                 </Select>
@@ -101,14 +101,14 @@ export function MemberFields({
                     />
                     <Error message={form.errors.starts_on} />
                     <p className="text-xs text-muted-foreground">
-                        {formatDate(form.data.starts_on)} - vence segun {selectedPlan.duration_days} dias
+                        {formatDate(form.data.starts_on)} - vence segun {selectedPlan.duration_days} días
                     </p>
                 </div>
             )}
 
             {today && (
                 <p className="text-xs text-muted-foreground sm:col-span-2">
-                    Alta hoy: {formatDate(today)}. El plan asigna la fecha de inicio de la membresia.
+                    Alta hoy: {formatDate(today)}. El plan asigna la fecha de inicio de la membresía.
                 </p>
             )}
         </Section>
@@ -124,7 +124,7 @@ export function MemberFields({
                 compact={compact}
                 icon={IdCard}
                 title="Datos personales"
-                description="Identificacion y datos basicos del socio."
+                description="Identificación y datos basicos del socio."
             >
                 <div className="space-y-2">
                     <Label htmlFor="first_name">Nombre</Label>
@@ -165,7 +165,7 @@ export function MemberFields({
                 </div>
 
                 <div className="space-y-2">
-                    <Label htmlFor="document_number">Numero de documento</Label>
+                    <Label htmlFor="document_number">Número de documento</Label>
                     <Input
                         id="document_number"
                         value={form.data.document_number}
@@ -249,7 +249,7 @@ export function MemberFields({
                 </div>
 
                 <div className="space-y-2">
-                    <Label htmlFor="phone">Telefono</Label>
+                    <Label htmlFor="phone">Teléfono</Label>
                     <Input
                         id="phone"
                         value={form.data.phone}
@@ -260,12 +260,12 @@ export function MemberFields({
                 </div>
 
                 <div className="space-y-2 sm:col-span-2">
-                    <Label htmlFor="address">Direccion</Label>
+                    <Label htmlFor="address">Dirección</Label>
                     <Input
                         id="address"
                         value={form.data.address}
                         onChange={(event) => form.setData('address', event.target.value)}
-                        placeholder="Calle, numero, ciudad"
+                        placeholder="Calle, número, ciudad"
                     />
                     <Error message={form.errors.address} />
                 </div>
@@ -282,7 +282,7 @@ export function MemberFields({
                 </div>
 
                 <div className="space-y-2">
-                    <Label htmlFor="emergency_contact_phone">Telefono de emergencia</Label>
+                    <Label htmlFor="emergency_contact_phone">Teléfono de emergencia</Label>
                     <Input
                         id="emergency_contact_phone"
                         value={form.data.emergency_contact_phone}
@@ -297,7 +297,7 @@ export function MemberFields({
                 compact={compact}
                 icon={StickyNote}
                 title="Notas internas"
-                description="Informacion visible solo para el equipo del gimnasio."
+                description="Información visible solo para el equipo del gimnasio."
             >
                 <div className="space-y-2 sm:col-span-2">
                     <Label htmlFor="notes">Notas</Label>

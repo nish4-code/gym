@@ -41,11 +41,11 @@ export default function MembershipPlanEdit({ plan }) {
                     </Link>
                 </Button>
                 <Badge variant="secondary" className="mb-3">
-                    Edicion de plan
+                    Edición de plan
                 </Badge>
                 <h1 className="text-3xl font-semibold tracking-tight">{plan.name}</h1>
                 <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-                    Los cambios aplican a las nuevas membresias. Las ya asignadas conservan su precio y duracion.
+                    Los cambios aplican a las nuevas membresías. Las ya asignadas conservan su precio y duración.
                 </p>
             </section>
 
@@ -59,7 +59,7 @@ export default function MembershipPlanEdit({ plan }) {
                         <CardContent className="pt-6 text-sm text-muted-foreground">
                             <p className="font-medium text-foreground">Historial intacto</p>
                             <p className="mt-2">
-                                Cada membresia guarda una copia del precio y las fechas con las que fue asignada.
+                                Cada membresía guarda una copia del precio y las fechas con las que fue asignada.
                             </p>
                         </CardContent>
                     </Card>

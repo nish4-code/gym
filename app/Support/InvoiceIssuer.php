@@ -26,7 +26,7 @@ class InvoiceIssuer
             'member_id' => $membership->member_id,
             'membership_id' => $membership->id,
             'number' => self::nextNumber($membership->tenant_id),
-            'concept' => 'Membresia '.($membership->plan?->name ?? 'gimnasio'),
+            'concept' => 'Membresía '.($membership->plan?->name ?? 'gimnasio'),
             'amount_cents' => $membership->price_cents,
             'issue_date' => $membership->starts_on->toDateString(),
             'due_date' => $membership->ends_on->toDateString(),

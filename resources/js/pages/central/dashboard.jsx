@@ -28,9 +28,9 @@ export default function CentralDashboard({ stats, tenants, plans, activity, modu
 
             <PageHeader
                 icon={Layers}
-                eyebrow="Administracion central"
+                eyebrow="Administración central"
                 title="Panel central"
-                description="Crea clientes, asigna planes y controla el estado de cada gimnasio desde un unico contexto."
+                description="Crea clientes, asigna planes y controla el estado de cada gimnasio desde un único contexto."
                 actions={
                     <Button asChild>
                         <Link href="/central/tenants/create">
@@ -74,7 +74,7 @@ export default function CentralDashboard({ stats, tenants, plans, activity, modu
                         icon: Clock3,
                         label: 'Pendientes',
                         value: stats.pending,
-                        detail: 'Esperando activacion',
+                        detail: 'Esperando activación',
                         tone: 'warning',
                     },
                     {
@@ -105,7 +105,7 @@ export default function CentralDashboard({ stats, tenants, plans, activity, modu
                         <div>
                             <p className="text-sm font-semibold">Clientes recientes</p>
                             <p className="mt-0.5 text-xs text-muted-foreground">
-                                Ultimos sistemas creados en la plataforma.
+                                Últimos sistemas creados en la plataforma.
                             </p>
                         </div>
                         <Button variant="ghost" size="sm" asChild>
@@ -119,7 +119,7 @@ export default function CentralDashboard({ stats, tenants, plans, activity, modu
                     {tenants.length === 0 ? (
                         <div className="p-4">
                             <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-                                No hay clientes todavia. Crea el primero para empezar.
+                                No hay clientes todavía. Crea el primero para empezar.
                             </div>
                         </div>
                     ) : (
@@ -130,7 +130,7 @@ export default function CentralDashboard({ stats, tenants, plans, activity, modu
                                         <th className="pb-3 pr-4 font-medium">Cliente</th>
                                         <th className="pb-3 pr-4 font-medium">Plan</th>
                                         <th className="pb-3 pr-4 font-medium">Estado</th>
-                                        <th className="pb-3 text-right font-medium">Accion</th>
+                                        <th className="pb-3 text-right font-medium">Acción</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -165,7 +165,7 @@ export default function CentralDashboard({ stats, tenants, plans, activity, modu
                     <div className="border-b px-4 py-3">
                         <p className="text-sm font-semibold">Actividad reciente</p>
                         <p className="mt-0.5 text-xs text-muted-foreground">
-                            Auditoria de acciones del superadministrador.
+                            Auditoría de acciones del superadministrador.
                         </p>
                     </div>
                     <div className="space-y-3 p-4">
@@ -190,7 +190,7 @@ export default function CentralDashboard({ stats, tenants, plans, activity, modu
                         <Button variant="outline" size="sm" className="w-full" asChild>
                             <Link href="/central/audit">
                                 <ScrollText className="size-3.5" />
-                                Ver auditoria
+                                Ver auditoría
                             </Link>
                         </Button>
                     </div>
@@ -199,7 +199,7 @@ export default function CentralDashboard({ stats, tenants, plans, activity, modu
 
             <SectionHeader
                 className="mt-8"
-                title="Adopcion de modulos"
+                title="Adopción de modulos"
                 description="Cobertura de cada modulo sobre los clientes creados."
             />
 
@@ -218,7 +218,7 @@ export default function CentralDashboard({ stats, tenants, plans, activity, modu
                             <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
                                 <div className="h-full rounded-full bg-primary" style={{ width: `${percent}%` }} />
                             </div>
-                            <p className="mt-1 text-xs text-muted-foreground">{percent}% de adopcion</p>
+                            <p className="mt-1 text-xs text-muted-foreground">{percent}% de adopción</p>
                         </div>
                     );
                 })}

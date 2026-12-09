@@ -142,9 +142,9 @@ export default function CashIndex({ session, history, movement_types, can_manage
 
             <PageHeader
                 icon={Wallet}
-                eyebrow="Cobros y facturacion"
+                eyebrow="Cobros y facturación"
                 title="Caja de efectivo"
-                description="Control del dinero fisico en recepcion por turno: con cuanto efectivo empiezas, entradas y salidas, y arqueo al cerrar el turno."
+                description="Control del dinero fisico en recepción por turno: con cuanto efectivo empiezas, entradas y salidas, y arqueo al cerrar el turno."
                 actions={
                     <>
                         <Button variant="outline" asChild>
@@ -204,7 +204,7 @@ export default function CashIndex({ session, history, movement_types, can_manage
                                 icon: Coins,
                                 label: 'Efectivo esperado',
                                 value: formatCurrency(session.expected_cents),
-                                detail: 'Apertura mas movimientos',
+                                detail: 'Apertura más movimientos',
                             },
                         ]}
                     />
@@ -214,7 +214,7 @@ export default function CashIndex({ session, history, movement_types, can_manage
                             <div>
                                 <p className="text-sm font-semibold">Movimientos de la caja</p>
                                 <p className="mt-0.5 text-xs text-muted-foreground">
-                                    Sesion abierta por {session.opened_by || 'el sistema'}.
+                                    Sesión abierta por {session.opened_by || 'el sistema'}.
                                 </p>
                             </div>
                             <CashStatusBadge status="open" />
@@ -224,7 +224,7 @@ export default function CashIndex({ session, history, movement_types, can_manage
                             <div className="p-4">
                                 <EmptyState
                                     icon={Wallet}
-                                    title="Todavia no hay movimientos en esta caja"
+                                    title="Todavía no hay movimientos en esta caja"
                                     description="Registra la primera entrada o salida con el boton de la cabecera."
                                 />
                             </div>
@@ -236,7 +236,7 @@ export default function CashIndex({ session, history, movement_types, can_manage
                                             <th className="pb-3 pr-4 font-medium">Hora</th>
                                             <th className="pb-3 pr-4 font-medium">Tipo</th>
                                             <th className="pb-3 pr-4 font-medium">Concepto</th>
-                                            <th className="pb-3 pr-4 font-medium">Metodo</th>
+                                            <th className="pb-3 pr-4 font-medium">Método</th>
                                             <th className="pb-3 pr-4 font-medium">Importe</th>
                                             <th className="pb-3 font-medium">Usuario</th>
                                         </tr>
@@ -280,10 +280,10 @@ export default function CashIndex({ session, history, movement_types, can_manage
                         <div className="flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
                             <Wallet className="size-7" />
                         </div>
-                        <h2 className="mt-4 text-lg font-semibold">La caja esta cerrada</h2>
+                        <h2 className="mt-4 text-lg font-semibold">La caja está cerrada</h2>
                         <p className="mt-1 max-w-lg text-sm text-muted-foreground">
-                            Inicia un turno de caja indicando el dinero en efectivo con el que arrancas en recepcion
-                            (sencillo para vueltos). Todos los pagos en efectivo de membresias se sumaran
+                            Inicia un turno de caja indicando el dinero en efectivo con el que arrancas en recepción
+                            (sencillo para vueltos). Todos los pagos en efectivo de membresías se sumaran
                             automaticamente.
                         </p>
                         {can_manage_cash ? (
@@ -293,7 +293,7 @@ export default function CashIndex({ session, history, movement_types, can_manage
                             </Button>
                         ) : (
                             <p className="mt-3 text-sm text-muted-foreground">
-                                Solo administradores, gerentes y recepcion pueden iniciar un turno de caja.
+                                Solo administradores, gerentes y recepción pueden iniciar un turno de caja.
                             </p>
                         )}
                     </div>
@@ -371,7 +371,7 @@ export default function CashIndex({ session, history, movement_types, can_manage
                     <DialogHeader>
                         <DialogTitle>Iniciar turno de caja</DialogTitle>
                         <DialogDescription>
-                            Indica con cuanto efectivo fisico empiezas en recepcion (por ejemplo S/ 50.00 para vueltos).
+                            Indica con cuanto efectivo fisico empiezas en recepción (por ejemplo S/ 50.00 para vueltos).
                         </DialogDescription>
                     </DialogHeader>
                     <form onSubmit={submitOpen} className="space-y-4">

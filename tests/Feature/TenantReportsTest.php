@@ -155,7 +155,7 @@ class TenantReportsTest extends TestCase
 
         $this->access($tenant, $active, ['granted' => true]);
         $this->access($tenant, $inactive, ['granted' => true]);
-        $this->access($tenant, $active, ['granted' => false, 'reason' => 'Sin membresia vigente']);
+        $this->access($tenant, $active, ['granted' => false, 'reason' => 'Sin membresía vigente']);
 
         $this->actingAs($admin)
             ->get('http://demo.localhost/app/reports?period='.$period)

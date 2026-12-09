@@ -56,7 +56,7 @@ class DemoTenantSeeder extends Seeder
         $staff = [
             ['email' => 'admin@demo.test', 'name' => 'Administrador Demo', 'role' => 'admin'],
             ['email' => 'gerente@demo.test', 'name' => 'Gerente Demo', 'role' => 'manager'],
-            ['email' => 'recepcion@demo.test', 'name' => 'Recepcion Demo', 'role' => 'reception'],
+            ['email' => 'recepción@demo.test', 'name' => 'Recepción Demo', 'role' => 'reception'],
             ['email' => 'entrenador@demo.test', 'name' => 'Entrenador Demo', 'role' => 'trainer'],
         ];
 
@@ -70,7 +70,7 @@ class DemoTenantSeeder extends Seeder
         }
 
         $plans = [
-            ['name' => 'Mensual', 'description' => 'Acceso completo durante 30 dias.', 'price_cents' => 4500, 'duration_days' => 30],
+            ['name' => 'Mensual', 'description' => 'Acceso completo durante 30 días.', 'price_cents' => 4500, 'duration_days' => 30],
             ['name' => 'Trimestral', 'description' => 'Tres meses con descuento.', 'price_cents' => 12000, 'duration_days' => 90],
             ['name' => 'Anual', 'description' => 'Doce meses al mejor precio.', 'price_cents' => 42000, 'duration_days' => 365],
         ];
@@ -159,7 +159,7 @@ class DemoTenantSeeder extends Seeder
 
         $classes = [
             ['name' => 'Spinning', 'description' => 'Ciclismo indoor con musica y alta intensidad.', 'duration_minutes' => 45, 'capacity' => 20],
-            ['name' => 'Yoga', 'description' => 'Movilidad, respiracion y relajacion guiada.', 'duration_minutes' => 60, 'capacity' => 18],
+            ['name' => 'Yoga', 'description' => 'Movilidad, respiración y relajación guiada.', 'duration_minutes' => 60, 'capacity' => 18],
             ['name' => 'Cross Training', 'description' => 'Fuerza funcional y acondicionamiento metabolico.', 'duration_minutes' => 60, 'capacity' => 16],
             ['name' => 'Pilates', 'description' => 'Control postural y trabajo de core.', 'duration_minutes' => 50, 'capacity' => 14],
         ];
@@ -252,7 +252,7 @@ class DemoTenantSeeder extends Seeder
             ['document' => '34567890C', 'direction' => AccessDirection::In->value, 'method' => AccessMethod::Qr->value, 'granted' => true, 'reason' => null, 'time' => '09:35', 'day' => 0, 'session' => 'yoga-today'],
             ['document' => '23456789B', 'direction' => AccessDirection::In->value, 'method' => AccessMethod::Card->value, 'granted' => true, 'reason' => null, 'time' => '17:40', 'day' => 0, 'session' => 'cross-today'],
             ['document' => '56789012E', 'direction' => AccessDirection::In->value, 'method' => AccessMethod::Manual->value, 'granted' => false, 'reason' => 'Socio inactivo', 'time' => '18:10', 'day' => 0, 'session' => null],
-            ['document' => '67890123F', 'direction' => AccessDirection::In->value, 'method' => AccessMethod::Manual->value, 'granted' => false, 'reason' => 'Sin membresia vigente', 'time' => '18:20', 'day' => 0, 'session' => null],
+            ['document' => '67890123F', 'direction' => AccessDirection::In->value, 'method' => AccessMethod::Manual->value, 'granted' => false, 'reason' => 'Sin membresía vigente', 'time' => '18:20', 'day' => 0, 'session' => null],
             ['document' => '12345678A', 'direction' => AccessDirection::Out->value, 'method' => AccessMethod::Card->value, 'granted' => true, 'reason' => null, 'time' => '19:05', 'day' => 0, 'session' => null],
             ['document' => '45678901D', 'direction' => AccessDirection::In->value, 'method' => AccessMethod::Card->value, 'granted' => true, 'reason' => null, 'time' => '18:05', 'day' => -1, 'session' => 'cross-yesterday'],
         ];
@@ -288,7 +288,7 @@ class DemoTenantSeeder extends Seeder
             [
                 'opened_at' => Carbon::now()->setTime(8, 0),
                 'opening_cents' => 10000,
-                'notes' => 'Caja de demostracion',
+                'notes' => 'Caja de demostración',
                 'opened_by' => $admin?->id,
             ],
         );
@@ -380,9 +380,9 @@ class DemoTenantSeeder extends Seeder
         $checklists = [
             [
                 'name' => 'Apertura del gimnasio',
-                'description' => 'Rutina diaria antes de abrir al publico.',
+                'description' => 'Rutina diaria antes de abrir al público.',
                 'frequency' => ChecklistFrequency::Daily->value,
-                'items' => ['Encender luces y climatizacion', 'Revisar equipos de cardio', 'Comprobar limpieza de vestuarios', 'Reponer toallas y agua', 'Abrir caja'],
+                'items' => ['Encender luces y climatización', 'Revisar equipos de cardio', 'Comprobar limpieza de vestuarios', 'Reponer toallas y agua', 'Abrir caja'],
             ],
             [
                 'name' => 'Cierre del gimnasio',
@@ -470,7 +470,7 @@ class DemoTenantSeeder extends Seeder
         $announcements = [
             [
                 'title' => 'Nueva tarifa de invitaciones',
-                'body' => 'A partir del proximo mes las invitaciones de un dia tendran un coste de 8 soles, descontable en la cuota si el invitado se inscribe.',
+                'body' => 'A partir del próximo mes las invitaciones de un día tendran un coste de 8 soles, descontable en la cuota si el invitado se inscribe.',
                 'audience' => AnnouncementAudience::All->value,
                 'status' => AnnouncementStatus::Published->value,
                 'pinned' => true,
@@ -478,7 +478,7 @@ class DemoTenantSeeder extends Seeder
             ],
             [
                 'title' => 'Mantenimiento de la sala de cardio',
-                'body' => 'El miercoles de 14:00 a 16:00 se revisaran las cintas de correr. La sala permanecera cerrada durante ese tramo.',
+                'body' => 'El miércoles de 14:00 a 16:00 se revisaran las cintas de correr. La sala permanecera cerrada durante ese tramo.',
                 'audience' => AnnouncementAudience::Members->value,
                 'status' => AnnouncementStatus::Published->value,
                 'pinned' => false,
@@ -486,7 +486,7 @@ class DemoTenantSeeder extends Seeder
             ],
             [
                 'title' => 'Protocolo de apertura actualizado',
-                'body' => 'El equipo de recepcion debe revisar la nueva checklist de apertura antes del lunes.',
+                'body' => 'El equipo de recepción debe revisar la nueva checklist de apertura antes del lunes.',
                 'audience' => AnnouncementAudience::Staff->value,
                 'status' => AnnouncementStatus::Draft->value,
                 'pinned' => false,

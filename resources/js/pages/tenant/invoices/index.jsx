@@ -1,5 +1,6 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
+import { useDebouncedSearch } from '@/hooks/use-debounce';
 import {
     AlertTriangle,
     ArrowRight,
@@ -188,7 +189,7 @@ function QuickPayDialog({ invoice, methods, onClose }) {
                 .filter((line) => line.amount_cents > 0);
 
             if (validLines.length < 2) {
-                setLocalError('En pago mixto ingresa montos en al menos 2 metodos.');
+                setLocalError('En pago mixto ingresa montos en al menos 2 métodos.');
                 return;
             }
 
@@ -296,7 +297,7 @@ function QuickPayDialog({ invoice, methods, onClose }) {
                             </div>
                             <div className="space-y-1.5">
                                 <Label htmlFor="quick-reference">
-                                    {singleMethod === 'cash' ? 'Referencia (opcional)' : 'Nro. operacion (opcional)'}
+                                    {singleMethod === 'cash' ? 'Referencia (opcional)' : 'Nro. operación (opcional)'}
                                 </Label>
                                 <Input
                                     id="quick-reference"
@@ -345,7 +346,7 @@ function QuickPayDialog({ invoice, methods, onClose }) {
                                             variant="ghost"
                                             size="icon"
                                             onClick={() => removeLine(index)}
-                                            aria-label="Quitar metodo"
+                                            aria-label="Quitar método"
                                         >
                                             <Trash2 className="size-3.5" />
                                         </Button>
@@ -363,7 +364,7 @@ function QuickPayDialog({ invoice, methods, onClose }) {
                                         className="h-7 px-2 text-xs"
                                     >
                                         <Plus className="size-3.5" />
-                                        Agregar metodo
+                                        Agregar método
                                     </Button>
                                 ) : (
                                     <span />
@@ -434,9 +435,11 @@ export default function InvoicesIndex({
                 status: next.status ?? status,
                 member_id: filters.member_id || undefined,
             },
-            { preserveState: true, replace: true },
+            { preserveState: true, preserveScroll: true, replace: true },
         );
     };
+
+    useDebouncedSearch(search, filters.search, (value) => applyFilters({ search: value }));
 
     return (
         <TenantLayout>
@@ -444,7 +447,7 @@ export default function InvoicesIndex({
 
             <PageHeader
                 icon={Receipt}
-                eyebrow="Cobros y facturacion"
+                eyebrow="Cobros y facturación"
                 title="Cobros y recibos"
                 description="Cobra en un clic con Efectivo, Yape, Plin, Tarjeta o pago mixto. Los cobros en efectivo se suman a la caja abierta."
                 actions={
@@ -509,12 +512,12 @@ export default function InvoicesIndex({
                 <div className="mt-4 rounded-xl border bg-card p-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                            Ingresos consolidados del mes por metodo de pago
+                            Ingresos consolidados del mes por método de pago
                         </p>
                         <span className="text-xs text-muted-foreground">
                             Hoy: <strong className="text-foreground">{formatCurrency(income_summary.today_total_cents)}</strong> ·
                             Mes: <strong className="text-foreground">{formatCurrency(income_summary.month_total_cents)}</strong>
-                            {' '}(Membresias {formatCurrency(income_summary.month_memberships_cents)} + POS {formatCurrency(income_summary.month_pos_cents)})
+                            {' '}(Membresías {formatCurrency(income_summary.month_memberships_cents)} + POS {formatCurrency(income_summary.month_pos_cents)})
                         </span>
                     </div>
                     <div className="mt-2.5 grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
@@ -569,9 +572,6 @@ export default function InvoicesIndex({
                         </option>
                     ))}
                 </Select>
-                <Button type="button" variant="outline" onClick={() => applyFilters()}>
-                    Filtrar
-                </Button>
                 {filters.member_id && (
                     <Badge variant="outline" className="gap-2">
                         Cliente: {filters.member_name ?? 'seleccionado'}
@@ -590,7 +590,7 @@ export default function InvoicesIndex({
                             {invoices.total} {invoices.total === 1 ? 'recibo emitido' : 'recibos emitidos'}.
                         </p>
                     </div>
-                    <Badge variant="outline">{invoices.data.length} en esta pagina</Badge>
+                    <Badge variant="outline">{invoices.data.length} en esta página</Badge>
                 </div>
 
                 {invoices.data.length === 0 ? (
@@ -598,7 +598,7 @@ export default function InvoicesIndex({
                         <EmptyState
                             icon={Receipt}
                             title="No hay recibos que coincidan con el filtro"
-                            description="Los recibos se generan automaticamente al asignar una membresia."
+                            description="Los recibos se generan automaticamente al asignar una membresía."
                         />
                     </div>
                 ) : (
@@ -682,7 +682,7 @@ export default function InvoicesIndex({
                 <div className="mt-4 flex items-start gap-2 rounded-lg border bg-muted/40 p-4 text-sm text-muted-foreground">
                     <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                     <span>
-                        Los recibos se emiten automaticamente al asignar una membresia. Los cobros en efectivo se suman
+                        Los recibos se emiten automaticamente al asignar una membresía. Los cobros en efectivo se suman
                         a la caja de efectivo abierta.
                     </span>
                 </div>

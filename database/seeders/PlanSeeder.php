@@ -10,7 +10,7 @@ class PlanSeeder extends Seeder
     public function run(): void
     {
         Plan::updateOrCreate(['slug' => 'basic'], [
-            'name' => 'Basico',
+            'name' => 'Básico',
             'price_cents' => 4900,
             'max_users' => 2,
             'max_members' => 150,

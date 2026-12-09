@@ -42,19 +42,19 @@ class StoreClassBookingRequest extends FormRequest
                 $member = Member::find($this->input('member_id'));
 
                 if (! $session->isScheduled()) {
-                    $validator->errors()->add('member_id', 'La sesion no admite reservas.');
+                    $validator->errors()->add('member_id', 'La sesión no admite reservas.');
 
                     return;
                 }
 
                 if (! $member || ! $member->isActive()) {
-                    $validator->errors()->add('member_id', 'El socio no esta activo.');
+                    $validator->errors()->add('member_id', 'El socio no está activo.');
 
                     return;
                 }
 
                 if (! $member->currentMembership()) {
-                    $validator->errors()->add('member_id', 'El socio no tiene una membresia vigente.');
+                    $validator->errors()->add('member_id', 'El socio no tiene una membresía vigente.');
 
                     return;
                 }
@@ -62,13 +62,13 @@ class StoreClassBookingRequest extends FormRequest
                 $existing = $session->bookings()->where('member_id', $member->id)->first();
 
                 if ($existing && $existing->status !== BookingStatus::Cancelled) {
-                    $validator->errors()->add('member_id', 'El socio ya tiene una reserva en esta sesion.');
+                    $validator->errors()->add('member_id', 'El socio ya tiene una reserva en esta sesión.');
 
                     return;
                 }
 
                 if (! $existing && $session->isFull()) {
-                    $validator->errors()->add('member_id', 'La sesion ha alcanzado su aforo maximo.');
+                    $validator->errors()->add('member_id', 'La sesión ha alcanzado su aforo máximo.');
                 }
             },
         ];

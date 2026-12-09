@@ -40,7 +40,7 @@ export default function TeamCreate({ roles, usage }) {
                 <h1 className="text-3xl font-semibold tracking-tight">Invitar miembro</h1>
                 <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
                     Crea una cuenta para una persona del gimnasio y define su rol. Podra entrar con este correo y
-                    contrasena.
+                    contraseña.
                 </p>
             </section>
 
@@ -52,7 +52,7 @@ export default function TeamCreate({ roles, usage }) {
                                 <UserPlus className="size-4 text-primary" />
                                 Datos de la cuenta
                             </CardTitle>
-                            <CardDescription>Nombre, correo y contrasena inicial.</CardDescription>
+                            <CardDescription>Nombre, correo y contraseña inicial.</CardDescription>
                         </CardHeader>
                         <CardContent className="grid gap-4 sm:grid-cols-2">
                             <div className="space-y-2 sm:col-span-2">
@@ -80,14 +80,14 @@ export default function TeamCreate({ roles, usage }) {
                             </div>
 
                             <div className="space-y-2">
-                                <Label htmlFor="password">Contrasena</Label>
+                                <Label htmlFor="password">Contraseña</Label>
                                 <Input
                                     id="password"
                                     type="password"
                                     autoComplete="new-password"
                                     value={form.data.password}
                                     onChange={(event) => form.setData('password', event.target.value)}
-                                    placeholder="Minimo 8 caracteres"
+                                    placeholder="Mínimo 8 caracteres"
                                 />
                                 {form.errors.password && (
                                     <p className="text-xs text-destructive">{form.errors.password}</p>
@@ -95,14 +95,14 @@ export default function TeamCreate({ roles, usage }) {
                             </div>
 
                             <div className="space-y-2">
-                                <Label htmlFor="password_confirmation">Confirmar contrasena</Label>
+                                <Label htmlFor="password_confirmation">Confirmar contraseña</Label>
                                 <Input
                                     id="password_confirmation"
                                     type="password"
                                     autoComplete="new-password"
                                     value={form.data.password_confirmation}
                                     onChange={(event) => form.setData('password_confirmation', event.target.value)}
-                                    placeholder="Repite la contrasena"
+                                    placeholder="Repite la contraseña"
                                 />
                             </div>
                         </CardContent>
@@ -116,7 +116,7 @@ export default function TeamCreate({ roles, usage }) {
                                 <ShieldCheck className="size-4 text-primary" />
                                 Rol
                             </CardTitle>
-                            <CardDescription>Define que puede hacer esta persona.</CardDescription>
+                            <CardDescription>Define qué puede hacer esta persona.</CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-3">
                             {roles.map((role) => (

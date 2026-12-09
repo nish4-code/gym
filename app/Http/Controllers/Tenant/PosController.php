@@ -17,7 +17,9 @@ use App\Models\PosSale;
 use App\Models\PosSaleItem;
 use App\Support\AuditLogger;
 use App\Support\IncomeSummary;
+use App\Support\MemberLookup;
 use App\Support\TenantContext;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -57,15 +59,22 @@ class PosController extends Controller
             ->paginate(12)
             ->withQueryString();
 
-        $members = Member::query()
-            ->where('status', 'active')
-            ->orderBy('last_name')
-            ->orderBy('first_name')
-            ->get(['id', 'first_name', 'last_name', 'document_number'])
-            ->map(fn (Member $member) => [
-                'id' => $member->id,
-                'full_name' => $member->fullName(),
-                'document_number' => $member->document_number,
+        $recentMovements = InventoryMovement::query()
+            ->with(['item', 'user'])
+            ->where('type', InventoryMovementType::Purchase->value)
+            ->latest('occurred_at')
+            ->limit(8)
+            ->get()
+            ->map(fn (InventoryMovement $movement) => [
+                'id' => $movement->id,
+                'product_name' => $movement->item?->name,
+                'quantity' => $movement->quantity,
+                'unit_cost_cents' => $movement->unit_cost_cents,
+                'total_cents' => $movement->total_cents,
+                'supplier' => $movement->supplier,
+                'reference' => $movement->reference,
+                'user_name' => $movement->user?->name,
+                'occurred_at' => $movement->occurred_at?->toIso8601String(),
             ]);
 
         $openCash = CashSession::where('status', CashSessionStatus::Open->value)
@@ -94,7 +103,7 @@ class PosController extends Controller
                     'subtotal_cents' => $item->subtotal_cents,
                 ])->values()->all(),
             ]),
-            'members' => $members,
+            'recent_stock_entries' => $recentMovements,
             'methods' => array_map(
                 fn (PaymentMethod $method) => ['value' => $method->value, 'label' => $method->label()],
                 PaymentMethod::cases(),
@@ -105,6 +114,82 @@ class PosController extends Controller
             'can_manage_products' => $request->user()->role->canManageBilling(),
             'can_manage_cash' => $request->user()->role->canManageCash(),
         ]);
+    }
+
+    public function lookupMembers(Request $request): JsonResponse
+    {
+        $this->authorize('viewAny', Invoice::class);
+
+        $term = $request->string('q')->toString();
+
+        return response()->json([
+            'query' => $term,
+            'results' => MemberLookup::search($term, 6, true)
+                ->map(fn (Member $member) => MemberLookup::present($member))
+                ->values(),
+        ]);
+    }
+
+    public function storeStock(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()->role->canManageBilling(), 403);
+
+        $tenantId = TenantContext::id();
+
+        $data = $request->validate([
+            'entries' => ['required', 'array', 'min:1', 'max:50'],
+            'entries.*.inventory_item_id' => [
+                'required',
+                Rule::exists('inventory_items', 'id')
+                    ->where(fn ($query) => $query->where('tenant_id', $tenantId)->whereNull('deleted_at')),
+            ],
+            'entries.*.quantity' => ['required', 'integer', 'min:1', 'max:100000'],
+            'entries.*.unit_cost_cents' => ['nullable', 'integer', 'min:0', 'max:100000000'],
+            'supplier' => ['nullable', 'string', 'max:120'],
+            'reference' => ['nullable', 'string', 'max:100'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $user = $request->user();
+        $totalUnits = 0;
+
+        DB::transaction(function () use ($data, $user, &$totalUnits) {
+            foreach ($data['entries'] as $entry) {
+                $item = InventoryItem::lockForUpdate()->findOrFail($entry['inventory_item_id']);
+                $quantity = (int) $entry['quantity'];
+                $unitCost = (int) ($entry['unit_cost_cents'] ?? $item->unit_cost_cents);
+
+                InventoryMovement::create([
+                    'inventory_item_id' => $item->id,
+                    'user_id' => $user->id,
+                    'type' => InventoryMovementType::Purchase->value,
+                    'quantity' => $quantity,
+                    'unit_cost_cents' => $unitCost,
+                    'total_cents' => $quantity * $unitCost,
+                    'supplier' => $data['supplier'] ?? null,
+                    'reference' => $data['reference'] ?? null,
+                    'notes' => $data['notes'] ?? 'Ingreso de stock desde POS',
+                    'occurred_at' => now(),
+                ]);
+
+                $item->update([
+                    'stock' => $item->stock + $quantity,
+                    'unit_cost_cents' => $unitCost,
+                    'supplier' => $data['supplier'] ?? $item->supplier,
+                ]);
+
+                $totalUnits += $quantity;
+            }
+        });
+
+        AuditLogger::log('pos.stock_entry', null, [
+            'products' => count($data['entries']),
+            'units' => $totalUnits,
+            'supplier' => $data['supplier'] ?? null,
+            'reference' => $data['reference'] ?? null,
+        ], TenantContext::get());
+
+        return back()->with('success', "Ingreso registrado: {$totalUnits} unidades en ".count($data['entries']).' producto(s).');
     }
 
     public function storeProduct(Request $request): RedirectResponse

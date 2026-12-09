@@ -31,7 +31,7 @@ export default function MembershipPlanCreate() {
 
     return (
         <TenantLayout>
-            <Head title="Nuevo plan de membresia" />
+            <Head title="Nuevo plan de membresía" />
 
             <section>
                 <Button variant="ghost" size="sm" asChild className="mb-4 -ml-2">
@@ -43,9 +43,9 @@ export default function MembershipPlanCreate() {
                 <Badge variant="secondary" className="mb-3">
                     Nuevo plan
                 </Badge>
-                <h1 className="text-3xl font-semibold tracking-tight">Nuevo plan de membresia</h1>
+                <h1 className="text-3xl font-semibold tracking-tight">Nuevo plan de membresía</h1>
                 <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-                    El plan define el precio y los dias que se suman al asignar una membresia a un socio.
+                    El plan define el precio y los días que se suman al asignar una membresía a un socio.
                 </p>
             </section>
 
@@ -59,8 +59,8 @@ export default function MembershipPlanCreate() {
                         <CardContent className="pt-6 text-sm text-muted-foreground">
                             <p className="font-medium text-foreground">Como funciona</p>
                             <p className="mt-2">
-                                Al asignar este plan, la membresia empieza en la fecha elegida y vence segun la
-                                duracion configurada.
+                                Al asignar este plan, la membresía empieza en la fecha elegida y vence segun la
+                                duración configurada.
                             </p>
                         </CardContent>
                     </Card>

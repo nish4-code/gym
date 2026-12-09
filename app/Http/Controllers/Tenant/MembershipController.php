@@ -99,7 +99,7 @@ class MembershipController extends Controller
             if ($companions->isNotEmpty()) {
                 $names = collect([$member->fullName(), ...$companions->map(fn (Member $item) => $item->fullName())->all()])->implode(' + ');
                 $invoice->update([
-                    'concept' => "Membresia {$plan->name} ({$names})",
+                    'concept' => "Membresía {$plan->name} ({$names})",
                 ]);
             }
 
@@ -117,8 +117,8 @@ class MembershipController extends Controller
         ], TenantContext::get());
 
         $message = $companions->isNotEmpty()
-            ? 'Promocion activada para '.(1 + $companions->count()).' clientes con un unico recibo.'
-            : 'Membresia asignada.';
+            ? 'Promoción activada para '.(1 + $companions->count()).' clientes con un único recibo.'
+            : 'Membresía asignada.';
 
         return back()->with('success', $message);
     }
@@ -130,7 +130,7 @@ class MembershipController extends Controller
         abort_unless($membership->member_id === $member->id, 404);
 
         if ($membership->effectiveStatus() === MembershipStatus::Cancelled) {
-            return back()->with('error', 'La membresia ya esta cancelada.');
+            return back()->with('error', 'La membresía ya está cancelada.');
         }
 
         $membership->update([
@@ -157,6 +157,6 @@ class MembershipController extends Controller
             ], TenantContext::get());
         }
 
-        return back()->with('success', 'Membresia cancelada.');
+        return back()->with('success', 'Membresía cancelada.');
     }
 }

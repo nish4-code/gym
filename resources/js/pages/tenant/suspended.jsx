@@ -25,7 +25,7 @@ export default function TenantSuspended({ tenant }) {
                             <Dumbbell className="size-6" />
                         </div>
                         <CardTitle className="mt-3 text-xl">{tenant?.name ?? 'Gimnasio'}</CardTitle>
-                        <CardDescription>El sistema de este cliente no esta disponible.</CardDescription>
+                        <CardDescription>El sistema de este cliente no está disponible.</CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <div className="flex items-center justify-center">
@@ -34,7 +34,7 @@ export default function TenantSuspended({ tenant }) {
                         <div className="flex gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-300">
                             <ShieldAlert className="mt-0.5 size-4 shrink-0" />
                             <span>
-                                El acceso esta bloqueado porque el tenant no se encuentra activo. Contacta al
+                                El acceso está bloqueado porque el tenant no se encuentra activo. Contacta al
                                 superadministrador de la plataforma.
                             </span>
                         </div>

@@ -150,9 +150,9 @@ export default function MembershipPlansIndex({ plans, can_create }) {
 
             <PageHeader
                 icon={CreditCard}
-                eyebrow="Membresias y tarifas"
+                eyebrow="Membresías y tarifas"
                 title="Planes y precios"
-                description="Controla los planes y tarifas que ofrece tu gimnasio. El precio y la duracion se aplican al asignar o renovar una membresia."
+                description="Controla los planes y tarifas que ofrece tu gimnasio. El precio y la duración se aplican al asignar o renovar una membresía."
                 actions={
                     <>
                         <Button variant="outline" asChild>
@@ -184,7 +184,7 @@ export default function MembershipPlansIndex({ plans, can_create }) {
                     },
                     {
                         icon: Users,
-                        label: 'Membresias',
+                        label: 'Membresías',
                         value: memberships,
                         detail: 'Vinculadas a algun plan',
                     },
@@ -226,7 +226,7 @@ export default function MembershipPlansIndex({ plans, can_create }) {
 
             {visiblePlans.length === 0 ? (
                 <div className="mt-4 rounded-xl border border-dashed bg-card p-12 text-center">
-                    <p className="text-sm font-medium">No hay planes en esta categoria.</p>
+                    <p className="text-sm font-medium">No hay planes en esta categoría.</p>
                     <p className="mt-1 text-sm text-muted-foreground">
                         Crea un nuevo plan para definir tarifas y duraciones en soles.
                     </p>
@@ -262,7 +262,7 @@ export default function MembershipPlansIndex({ plans, can_create }) {
                                             <div>
                                                 <h3 className="text-base font-semibold tracking-tight">{plan.name}</h3>
                                                 <p className="text-xs text-muted-foreground">
-                                                    {plan.duration_days} dias de vigencia
+                                                    {plan.duration_days} días de vigencia
                                                 </p>
                                             </div>
                                         </div>
@@ -275,7 +275,7 @@ export default function MembershipPlansIndex({ plans, can_create }) {
                                             {isPopular && (
                                                 <Badge variant="default" className="gap-1">
                                                     <Sparkles className="size-3" />
-                                                    Mas elegido
+                                                    Más elegido
                                                 </Badge>
                                             )}
                                             <Badge variant={plan.is_active ? 'success' : 'outline'}>
@@ -291,7 +291,7 @@ export default function MembershipPlansIndex({ plans, can_create }) {
                                         <span className="text-sm text-muted-foreground">/ {plan.duration_days}d</span>
                                         {dailyCents > 0 && (
                                             <span className="ml-auto text-xs text-muted-foreground">
-                                                {formatCurrency(dailyCents)} / dia
+                                                {formatCurrency(dailyCents)} / día
                                             </span>
                                         )}
                                     </div>
@@ -303,7 +303,7 @@ export default function MembershipPlansIndex({ plans, can_create }) {
                                     <div className="mt-4 space-y-2 text-xs text-muted-foreground">
                                         <div className="flex items-center gap-2">
                                             <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-                                            <span>Duracion exacta de {plan.duration_days} dias calendario</span>
+                                            <span>Duración exacta de {plan.duration_days} días calendario</span>
                                         </div>
                                         {(plan.included_members ?? 1) > 1 && (
                                             <div className="flex items-center gap-2 font-medium text-foreground">
@@ -318,8 +318,8 @@ export default function MembershipPlansIndex({ plans, can_create }) {
                                             <span>
                                                 {plan.memberships_count}{' '}
                                                 {plan.memberships_count === 1
-                                                    ? 'membresia emitida'
-                                                    : 'membresias emitidas'}
+                                                    ? 'membresía emitida'
+                                                    : 'membresías emitidas'}
                                             </span>
                                         </div>
                                     </div>
@@ -372,9 +372,9 @@ export default function MembershipPlansIndex({ plans, can_create }) {
             <Dialog open={createOpen} onOpenChange={setCreateOpen}>
                 <DialogContent className="sm:max-w-xl">
                     <DialogHeader>
-                        <DialogTitle>Nuevo plan de membresia</DialogTitle>
+                        <DialogTitle>Nuevo plan de membresía</DialogTitle>
                         <DialogDescription>
-                            Define el precio en soles y los dias que se suman al asignar esta membresia.
+                            Define el precio en soles y los días que se suman al asignar esta membresía.
                         </DialogDescription>
                     </DialogHeader>
                     <form onSubmit={submit} className="space-y-4">
@@ -396,7 +396,7 @@ export default function MembershipPlansIndex({ plans, can_create }) {
                     <DialogHeader>
                         <DialogTitle>Editar plan y precio</DialogTitle>
                         <DialogDescription>
-                            Ajusta el precio, la duracion o el estado del plan. Las membresias ya emitidas conservan su
+                            Ajusta el precio, la duración o el estado del plan. Las membresías ya emitidas conservan su
                             tarifa original.
                         </DialogDescription>
                     </DialogHeader>

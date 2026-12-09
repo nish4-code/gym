@@ -115,7 +115,7 @@ class TenantAccessTest extends TestCase
         $this->assertDatabaseHas('access_logs', [
             'member_id' => $activeWithoutMembership->id,
             'granted' => false,
-            'reason' => 'Sin membresia vigente',
+            'reason' => 'Sin membresía vigente',
         ]);
 
         $this->actingAs($reception)
@@ -207,7 +207,7 @@ class TenantAccessTest extends TestCase
 
         $this->log($tenant, $member, ['granted' => true]);
         $this->log($tenant, $member, ['granted' => true, 'direction' => AccessDirection::Out->value]);
-        $this->log($tenant, $member, ['granted' => false, 'reason' => 'Sin membresia vigente']);
+        $this->log($tenant, $member, ['granted' => false, 'reason' => 'Sin membresía vigente']);
 
         $this->actingAs($admin)
             ->get('http://demo.localhost/app')
@@ -224,6 +224,56 @@ class TenantAccessTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('auth.user.permissions.view_access', false)
                 ->where('accessStats', null));
+    }
+
+    public function test_attendance_lookup_finds_members_by_partial_document_and_name(): void
+    {
+        $tenant = $this->tenant();
+        $reception = $this->user($tenant, 'reception');
+        $laura = $this->memberWithMembership($tenant, ['document_number' => '70123456']);
+        $this->member($tenant, [
+            'first_name' => 'Carlos',
+            'last_name' => 'Ruiz',
+            'document_number' => '70999888',
+            'email' => 'carlos@demo.test',
+        ]);
+
+        $this->actingAs($reception)
+            ->getJson('http://demo.localhost/app/access/members?q=7012')
+            ->assertOk()
+            ->assertJsonCount(1, 'results')
+            ->assertJsonPath('results.0.id', $laura->id)
+            ->assertJsonPath('results.0.has_active_membership', true)
+            ->assertJsonPath('results.0.is_inside', false);
+
+        $this->actingAs($reception)
+            ->getJson('http://demo.localhost/app/access/members?q=carl')
+            ->assertOk()
+            ->assertJsonCount(1, 'results')
+            ->assertJsonPath('results.0.has_active_membership', false);
+
+        $this->actingAs($reception)
+            ->getJson('http://demo.localhost/app/access/members?q=7')
+            ->assertOk()
+            ->assertJsonCount(0, 'results');
+    }
+
+    public function test_attendance_lookup_is_isolated_by_tenant_and_role(): void
+    {
+        $tenantA = $this->tenant();
+        $tenantB = $this->tenant(['slug' => 'otro', 'domain' => 'otro.localhost']);
+        $receptionA = $this->user($tenantA, 'reception');
+        $trainerA = $this->user($tenantA, 'trainer', ['email' => 'trainer@demo.test']);
+        $this->memberWithMembership($tenantB, ['document_number' => '55555555', 'email' => 'b@demo.test']);
+
+        $this->actingAs($receptionA)
+            ->getJson('http://demo.localhost/app/access/members?q=5555')
+            ->assertOk()
+            ->assertJsonCount(0, 'results');
+
+        $this->actingAs($trainerA)
+            ->getJson('http://demo.localhost/app/access/members?q=5555')
+            ->assertForbidden();
     }
 
     private function accessPayload(Member $member): array

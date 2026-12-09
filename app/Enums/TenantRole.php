@@ -15,7 +15,7 @@ enum TenantRole: string
         return match ($this) {
             self::Admin => 'Administrador',
             self::Manager => 'Gerente',
-            self::Reception => 'Recepcion',
+            self::Reception => 'Recepción',
             self::Trainer => 'Entrenador',
             self::Member => 'Socio',
         };
@@ -24,9 +24,9 @@ enum TenantRole: string
     public function description(): string
     {
         return match ($this) {
-            self::Admin => 'Control total del gimnasio, del equipo y de la configuracion.',
-            self::Manager => 'Gestion operativa y del equipo de recepcion y entrenadores.',
-            self::Reception => 'Atencion al socio, cobros y control de accesos.',
+            self::Admin => 'Control total del gimnasio, del equipo y de la configuración.',
+            self::Manager => 'Gestión operativa y del equipo de recepción y entrenadores.',
+            self::Reception => 'Atención al socio, cobros y control de accesos.',
             self::Trainer => 'Clases, reservas y seguimiento de socios.',
             self::Member => 'Acceso al area del socio.',
         };

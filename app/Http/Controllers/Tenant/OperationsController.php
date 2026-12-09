@@ -424,7 +424,7 @@ class OperationsController extends Controller
         $this->authorize('view', $checklist);
 
         if (! $checklist->is_active) {
-            return back()->with('error', 'El checklist esta inactivo.');
+            return back()->with('error', 'El checklist está inactivo.');
         }
 
         $hasPending = ChecklistRun::query()
@@ -434,7 +434,7 @@ class OperationsController extends Controller
             ->exists();
 
         if ($hasPending) {
-            return back()->with('error', 'Ya hay una ejecucion pendiente hoy para este checklist.');
+            return back()->with('error', 'Ya hay una ejecución pendiente hoy para este checklist.');
         }
 
         $items = $checklist->items()->get();
@@ -466,7 +466,7 @@ class OperationsController extends Controller
             'checklist' => $checklist->name,
         ], TenantContext::get());
 
-        return back()->with('success', 'Ejecucion de checklist iniciada.');
+        return back()->with('success', 'Ejecución de checklist iniciada.');
     }
 
     public function toggleChecklistItem(Request $request, ChecklistRun $run, ChecklistRunItem $item): RedirectResponse
@@ -478,7 +478,7 @@ class OperationsController extends Controller
         }
 
         if ($run->isCompleted()) {
-            return back()->with('error', 'La ejecucion ya esta completada.');
+            return back()->with('error', 'La ejecución ya está completada.');
         }
 
         $item->update(['is_done' => ! $item->is_done]);
@@ -491,7 +491,7 @@ class OperationsController extends Controller
         $this->authorize('update', $run);
 
         if ($run->isCompleted()) {
-            return back()->with('error', 'La ejecucion ya esta completada.');
+            return back()->with('error', 'La ejecución ya está completada.');
         }
 
         $run->load('items');

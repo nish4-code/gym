@@ -103,7 +103,7 @@ class CashSessionController extends Controller
     public function close(CloseCashSessionRequest $request, CashSession $cashSession): RedirectResponse
     {
         if (! $cashSession->isOpen()) {
-            return back()->with('error', 'La caja ya esta cerrada.');
+            return back()->with('error', 'La caja ya está cerrada.');
         }
 
         $expected = $cashSession->expectedCents();

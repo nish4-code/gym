@@ -1,6 +1,7 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowRight, Building2, Plus, Search } from 'lucide-react';
+import { useDebouncedSearch } from '@/hooks/use-debounce';
 import { CentralLayout } from '@/layouts/central-layout';
 import { StatusBadge, statusLabels } from '@/components/status-badge';
 import { EmptyState } from '@/components/empty-state';
@@ -14,9 +15,24 @@ export default function TenantIndex({ tenants, filters, statuses }) {
     const [search, setSearch] = useState(filters.search ?? '');
     const [status, setStatus] = useState(filters.status ?? '');
 
+    useEffect(() => {
+        setSearch(filters.search ?? '');
+        setStatus(filters.status ?? '');
+    }, [filters.search, filters.status]);
+
+    const applyFilters = (next = {}) => {
+        router.get(
+            '/central/tenants',
+            { search: next.search ?? search, status: next.status ?? status },
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+    };
+
+    useDebouncedSearch(search, filters.search, (value) => applyFilters({ search: value }));
+
     const submit = (event) => {
         event.preventDefault();
-        router.get('/central/tenants', { search, status }, { preserveState: true, replace: true });
+        applyFilters();
     };
 
     return (
@@ -50,7 +66,10 @@ export default function TenantIndex({ tenants, filters, statuses }) {
                 </div>
                 <Select
                     value={status}
-                    onChange={(event) => setStatus(event.target.value)}
+                    onChange={(event) => {
+                        setStatus(event.target.value);
+                        applyFilters({ status: event.target.value });
+                    }}
                     className="w-full sm:w-48"
                 >
                     <option value="">Todos los estados</option>
@@ -60,7 +79,6 @@ export default function TenantIndex({ tenants, filters, statuses }) {
                         </option>
                     ))}
                 </Select>
-                <Button type="submit">Filtrar</Button>
             </form>
 
             <div className="mt-4 overflow-hidden rounded-xl border bg-card">
@@ -100,7 +118,7 @@ export default function TenantIndex({ tenants, filters, statuses }) {
                                     <th className="pb-3 pr-4 font-medium">Plan</th>
                                     <th className="pb-3 pr-4 font-medium">Usuarios</th>
                                     <th className="pb-3 pr-4 font-medium">Estado</th>
-                                    <th className="pb-3 text-right font-medium">Accion</th>
+                                    <th className="pb-3 text-right font-medium">Acción</th>
                                 </tr>
                             </thead>
                             <tbody>

@@ -109,7 +109,7 @@ class MemberController extends Controller
                 'Tipo documento',
                 'Documento',
                 'Correo',
-                'Telefono',
+                'Teléfono',
                 'Estado',
                 'Alta',
             ]);
@@ -236,7 +236,7 @@ class MemberController extends Controller
                     if ($invoice) {
                         $names = collect([$member->fullName(), ...$companions->map(fn (Member $item) => $item->fullName())->all()])->implode(' + ');
                         $invoice->update([
-                            'concept' => "Membresia {$plan->name} ({$names})",
+                            'concept' => "Membresía {$plan->name} ({$names})",
                         ]);
                     }
                     $companionsCount = $companions->count();
@@ -247,7 +247,7 @@ class MemberController extends Controller
         });
 
         $message = $companionsCount > 0
-            ? 'Clientes registrados con promocion y un unico recibo.'
+            ? 'Clientes registrados con promoción y un único recibo.'
             : 'Cliente registrado correctamente.';
 
         return redirect("/app/members/{$member->id}")

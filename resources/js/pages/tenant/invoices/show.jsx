@@ -115,7 +115,7 @@ export default function InvoiceShow({ invoice, payments, methods, can_manage, ca
                             (cancelConfirm ? (
                                 <>
                                     <Button variant="destructive" onClick={cancelInvoice}>
-                                        Confirmar anulacion
+                                        Confirmar anulación
                                     </Button>
                                     <Button variant="ghost" onClick={() => setCancelConfirm(false)}>
                                         Cancelar
@@ -184,7 +184,7 @@ export default function InvoiceShow({ invoice, payments, methods, can_manage, ca
                             <div className="p-4">
                                 <EmptyState
                                     icon={Banknote}
-                                    title="Todavia no hay pagos registrados"
+                                    title="Todavía no hay pagos registrados"
                                     description="Registra el primer cobro para actualizar el saldo del recibo."
                                 />
                             </div>
@@ -194,7 +194,7 @@ export default function InvoiceShow({ invoice, payments, methods, can_manage, ca
                                     <thead>
                                         <tr className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
                                             <th className="pb-3 pr-4 font-medium">Fecha</th>
-                                            <th className="pb-3 pr-4 font-medium">Metodo</th>
+                                            <th className="pb-3 pr-4 font-medium">Método</th>
                                             <th className="pb-3 pr-4 font-medium">Importe</th>
                                             <th className="pb-3 pr-4 font-medium">Referencia</th>
                                             <th className="pb-3 font-medium">Registrado por</th>
@@ -241,11 +241,11 @@ export default function InvoiceShow({ invoice, payments, methods, can_manage, ca
                                     <dd className="mt-1 text-sm font-medium">{invoice.concept}</dd>
                                 </div>
                                 <div className="rounded-lg border bg-muted/30 p-3">
-                                    <dt className="text-xs text-muted-foreground">Membresia</dt>
+                                    <dt className="text-xs text-muted-foreground">Membresía</dt>
                                     <dd className="mt-1 text-sm font-medium">
                                         {invoice.membership
                                             ? `${invoice.membership.plan_name} (${formatDate(invoice.membership.starts_on)} - ${formatDate(invoice.membership.ends_on)})`
-                                            : 'Sin membresia asociada'}
+                                            : 'Sin membresía asociada'}
                                     </dd>
                                 </div>
                                 <div className="rounded-lg border bg-muted/30 p-3">
@@ -296,8 +296,8 @@ export default function InvoiceShow({ invoice, payments, methods, can_manage, ca
                             <Wallet className="mt-0.5 size-4 shrink-0 text-primary" />
                             <span>
                                 {invoice.status === 'paid'
-                                    ? 'Este recibo esta cobrado por completo.'
-                                    : 'Este recibo esta anulado y no admite cambios.'}
+                                    ? 'Este recibo está cobrado por completo.'
+                                    : 'Este recibo está anulado y no admite cambios.'}
                             </span>
                         </div>
                     )}
@@ -349,7 +349,7 @@ export default function InvoiceShow({ invoice, payments, methods, can_manage, ca
                         </div>
 
                         <div className="space-y-2">
-                            <Label htmlFor="method">Metodo</Label>
+                            <Label htmlFor="method">Método</Label>
                             <Select
                                 id="method"
                                 value={form.data.method}

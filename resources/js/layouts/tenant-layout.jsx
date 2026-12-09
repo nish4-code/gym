@@ -14,6 +14,7 @@ import {
     LogOut,
     Megaphone,
     Menu,
+    MessageCircle,
     MessageSquare,
     PanelLeftClose,
     PanelLeftOpen,
@@ -175,7 +176,7 @@ function buildNavGroups(tenant, permissions) {
             ],
         },
         {
-            label: 'Operacion',
+            label: 'Operación',
             items: [
                 modules.includes('payments') &&
                     permissions.view_billing && { label: 'Cobros', href: '/app/invoices', icon: Wallet },
@@ -189,21 +190,21 @@ function buildNavGroups(tenant, permissions) {
                     permissions.view_incidents &&
                     permissions.view_inventory &&
                     permissions.view_checklists && {
-                        label: 'Operacion diaria',
+                        label: 'Operación diaria',
                         href: '/app/operations',
                         icon: ClipboardCheck,
                     },
             ],
         },
         {
-            label: 'Analisis',
+            label: 'Análisis',
             items: [
                 modules.includes('reports') &&
                     permissions.view_reports && { label: 'Informes', href: '/app/reports', icon: BarChart3 },
             ],
         },
         {
-            label: 'Comunicacion',
+            label: 'Comunicación',
             items: [
                 modules.includes('communication') &&
                     permissions.view_announcements && {
@@ -239,36 +240,6 @@ function SidebarContent({ tenant, availableModules, groups, url, onNavigate }) {
                         onNavigate={onNavigate}
                     />
                 ))}
-
-                {pendingModules.length > 0 && (
-                    <div className="space-y-1">
-                        <p className="px-3 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/70">
-                            Proximamente
-                        </p>
-                        {pendingModules.map((module) => {
-                            const Icon = moduleIcons[module] ?? LayoutDashboard;
-                            const label = availableModules?.[module] ?? module;
-
-                            return (
-                                <button
-                                    key={module}
-                                    type="button"
-                                    onClick={() => {
-                                        onNavigate();
-                                        toast.info(`${label} se habilita en una fase posterior`);
-                                    }}
-                                    className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-sidebar-foreground/50 transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground"
-                                >
-                                    <Icon className="size-4" />
-                                    <span>{label}</span>
-                                    <span className="ml-auto rounded-md bg-muted px-1.5 py-0.5 text-[10px]">
-                                        Pronto
-                                    </span>
-                                </button>
-                            );
-                        })}
-                    </div>
-                )}
             </nav>
 
             <div className="border-t border-sidebar-border p-3">
@@ -373,7 +344,7 @@ function HeaderSearch({ quickLinks, canSearchMembers }) {
                             setQuery('');
                             inputRef.current?.focus();
                         }}
-                        aria-label="Limpiar busqueda"
+                        aria-label="Limpiar búsqueda"
                         className="absolute right-2.5 rounded p-0.5 text-muted-foreground hover:text-foreground"
                     >
                         <X className="size-3.5" />
@@ -406,7 +377,7 @@ function HeaderSearch({ quickLinks, canSearchMembers }) {
                     {filteredLinks.length > 0 && (
                         <div className={cn(trimmed && canSearchMembers && 'mt-1 border-t pt-1')}>
                             <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                                Acceso rapido
+                                Acceso rápido
                             </p>
                             {filteredLinks.map((item) => {
                                 const Icon = item.icon;
@@ -558,7 +529,7 @@ function UserMenu({ user, tenant, permissions }) {
                 <Button
                     variant="ghost"
                     className="h-9 gap-2 rounded-full px-1.5 pr-2.5 hover:bg-accent"
-                    aria-label="Menu de usuario"
+                    aria-label="Menú de usuario"
                 >
                     <div className="flex size-7 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary">
                         {getInitials(user?.name, tenant?.name?.slice(0, 2).toUpperCase() ?? 'GY')}
@@ -627,7 +598,7 @@ function UserMenu({ user, tenant, permissions }) {
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" onSelect={() => router.post('/logout')}>
                     <LogOut />
-                    Cerrar sesion
+                    Cerrar sesión
                 </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>
@@ -718,7 +689,7 @@ export function TenantLayout({ children }) {
                 <div className="fixed inset-0 z-50 lg:hidden">
                     <button
                         type="button"
-                        aria-label="Cerrar menu"
+                        aria-label="Cerrar menú"
                         className="absolute inset-0 bg-black/50"
                         onClick={() => setMobileOpen(false)}
                     />
@@ -746,7 +717,7 @@ export function TenantLayout({ children }) {
                         size="icon"
                         className="shrink-0 lg:hidden"
                         onClick={() => setMobileOpen(true)}
-                        aria-label="Abrir menu"
+                        aria-label="Abrir menú"
                     >
                         <Menu className="size-5" />
                     </Button>
@@ -773,6 +744,23 @@ export function TenantLayout({ children }) {
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1.5">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            asChild
+                            className="h-9 gap-1.5 border-emerald-500/30 px-2.5 text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300"
+                        >
+                            <a
+                                href="https://web.whatsapp.com/"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label="Abrir WhatsApp"
+                                title="Abrir WhatsApp para recordatorios"
+                            >
+                                <MessageCircle className="size-4 shrink-0" />
+                                <span className="hidden sm:inline">WhatsApp</span>
+                            </a>
+                        </Button>
                         <NotificationsMenu
                             notifications={notifications}
                             canViewAnnouncements={canViewAnnouncements}
@@ -782,7 +770,7 @@ export function TenantLayout({ children }) {
                     </div>
                 </header>
 
-                <main className="w-full px-4 py-6 md:px-6 lg:px-8">{children}</main>
+                <main className="w-full min-w-0 overflow-x-hidden px-3 py-5 sm:px-4 md:px-6 md:py-6 lg:px-8">{children}</main>
             </div>
 
             <Toaster theme={resolvedTheme} position="top-right" richColors closeButton />

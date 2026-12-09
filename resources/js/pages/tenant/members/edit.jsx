@@ -43,7 +43,7 @@ export default function MemberEdit({ member, statuses, documentTypes }) {
                     </Link>
                 </Button>
                 <Badge variant="secondary" className="mb-3">
-                    Edicion de socio
+                    Edición de socio
                 </Badge>
                 <h1 className="text-3xl font-semibold tracking-tight">{member.full_name}</h1>
                 <p className="mt-2 max-w-2xl text-sm text-muted-foreground">

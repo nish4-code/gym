@@ -6,6 +6,7 @@ import {
     Landmark,
     Minus,
     Package,
+    PackagePlus,
     Pencil,
     Plus,
     Receipt,
@@ -37,6 +38,9 @@ import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { formatCurrency, formatDateTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { useDebouncedValue } from '@/hooks/use-debounce';
+import { MemberPicker } from './member-picker';
+import { StockEntryDialog } from './stock-entry-dialog';
 
 const methodIcons = {
     cash: Banknote,
@@ -87,7 +91,7 @@ function Pagination({ links }) {
 export default function PosIndex({
     products,
     sales,
-    members,
+    recent_stock_entries: recentStockEntries,
     methods,
     income_summary,
     cash_open,
@@ -98,7 +102,10 @@ export default function PosIndex({
     const [search, setSearch] = useState('');
     const [category, setCategory] = useState('');
     const [cart, setCart] = useState([]);
-    const [memberId, setMemberId] = useState('');
+    const [selectedMember, setSelectedMember] = useState(null);
+    const [stockOpen, setStockOpen] = useState(false);
+    const [stockPreselected, setStockPreselected] = useState(null);
+    const debouncedSearch = useDebouncedValue(search);
     const [payMode, setPayMode] = useState('single');
     const [singleMethod, setSingleMethod] = useState('cash');
     const [reference, setReference] = useState('');
@@ -133,7 +140,7 @@ export default function PosIndex({
     );
 
     const filteredProducts = useMemo(() => {
-        const needle = search.trim().toLowerCase();
+        const needle = debouncedSearch.trim().toLowerCase();
 
         return products.filter((item) => {
             if (category && item.category !== category) {
@@ -150,7 +157,7 @@ export default function PosIndex({
                 item.category.toLowerCase().includes(needle)
             );
         });
-    }, [products, search, category]);
+    }, [products, debouncedSearch, category]);
 
     const cartTotalCents = useMemo(
         () => cart.reduce((sum, item) => sum + item.unit_price_cents * item.quantity, 0),
@@ -251,7 +258,7 @@ export default function PosIndex({
         }
 
         const payload = {
-            member_id: memberId || null,
+            member_id: selectedMember?.id ?? null,
             reference: reference.trim() || null,
             items: cart.map((item) => ({
                 inventory_item_id: item.inventory_item_id,
@@ -268,7 +275,7 @@ export default function PosIndex({
                 .filter((line) => line.amount_cents > 0);
 
             if (validParts.length < 2) {
-                setCartError('En pago mixto ingresa montos en al menos 2 metodos.');
+                setCartError('En pago mixto ingresa montos en al menos 2 métodos.');
                 return;
             }
 
@@ -290,7 +297,7 @@ export default function PosIndex({
             preserveScroll: true,
             onSuccess: () => {
                 setCart([]);
-                setMemberId('');
+                setSelectedMember(null);
                 setReference('');
                 setPayMode('single');
                 setSingleMethod('cash');
@@ -365,13 +372,13 @@ export default function PosIndex({
                 icon={ShoppingBag}
                 eyebrow="Cobros y ventas"
                 title="Punto de venta e ingresos"
-                description="Vende agua, suplementos, accesorios o pases diarios con descuento automatico de stock y control consolidado de ingresos."
+                description="Vende agua, suplementos, accesorios o pases diarios con descuento automático de stock y control consolidado de ingresos."
                 actions={
                     <>
                         <Button variant="outline" asChild>
                             <Link href="/app/invoices">
                                 <Receipt className="size-4" />
-                                Cobros de membresias
+                                Cobros de membresías
                             </Link>
                         </Button>
                         {can_manage_cash && (
@@ -380,6 +387,18 @@ export default function PosIndex({
                                     <Wallet className="size-4" />
                                     {cash_open ? 'Caja abierta' : 'Abrir caja'}
                                 </Link>
+                            </Button>
+                        )}
+                        {can_manage_products && (
+                            <Button
+                                variant="outline"
+                                onClick={() => {
+                                    setStockPreselected(null);
+                                    setStockOpen(true);
+                                }}
+                            >
+                                <PackagePlus className="size-4" />
+                                Ingresar stock
                             </Button>
                         )}
                         {can_manage_products && (
@@ -399,7 +418,7 @@ export default function PosIndex({
                         icon: TrendingUp,
                         label: 'Ingresos de hoy',
                         value: formatCurrency(income_summary.today_total_cents),
-                        detail: `Membresias ${formatCurrency(income_summary.today_memberships_cents)} · POS ${formatCurrency(income_summary.today_pos_cents)}`,
+                        detail: `Membresías ${formatCurrency(income_summary.today_memberships_cents)} · POS ${formatCurrency(income_summary.today_pos_cents)}`,
                         tone: 'success',
                     },
                     {
@@ -411,7 +430,7 @@ export default function PosIndex({
                     },
                     {
                         icon: Receipt,
-                        label: 'Membresias (mes)',
+                        label: 'Membresías (mes)',
                         value: formatCurrency(income_summary.month_memberships_cents),
                         detail: 'Pagos de planes de clientes',
                     },
@@ -419,7 +438,7 @@ export default function PosIndex({
                         icon: ShoppingBag,
                         label: 'Ventas POS (mes)',
                         value: formatCurrency(income_summary.month_pos_cents),
-                        detail: 'Productos vendidos en recepcion',
+                        detail: 'Productos vendidos en recepción',
                     },
                 ]}
             />
@@ -427,9 +446,9 @@ export default function PosIndex({
             <div className="mt-4 rounded-xl border bg-card p-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        Control de ingresos por metodo de pago (mes actual)
+                        Control de ingresos por método de pago (mes actual)
                     </p>
-                    <span className="text-xs text-muted-foreground">Incluye membresias y ventas POS</span>
+                    <span className="text-xs text-muted-foreground">Incluye membresías y ventas POS</span>
                 </div>
                 <div className="mt-2.5 grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
                     {income_summary.by_method.map((item) => {
@@ -458,7 +477,7 @@ export default function PosIndex({
                             <div>
                                 <p className="flex items-center gap-2 text-sm font-semibold">
                                     <Package className="size-4 text-primary" />
-                                    Catalogo de productos
+                                    Catálogo de productos
                                 </p>
                                 <p className="mt-0.5 text-xs text-muted-foreground">
                                     Haz clic en un producto para agregarlo al carrito.
@@ -534,30 +553,45 @@ export default function PosIndex({
                                             <div>
                                                 <div className="flex items-start justify-between gap-2">
                                                     <div className="min-w-0">
-                                                        <p className="truncate text-sm font-semibold">{product.name}</p>
-                                                        <p className="text-xs text-muted-foreground">
+                                                        <p className="line-clamp-2 text-sm font-semibold leading-snug">{product.name}</p>
+                                                        <p className="mt-0.5 text-xs text-muted-foreground">
                                                             {product.category}
+                                                            {product.sku ? ` · ${product.sku}` : ''}
                                                         </p>
                                                     </div>
                                                     {can_manage_products && (
-                                                        <Button
-                                                            type="button"
-                                                            variant="ghost"
-                                                            size="icon"
-                                                            className="size-7 shrink-0"
-                                                            onClick={() => openEditProduct(product)}
-                                                            aria-label={`Editar ${product.name}`}
-                                                        >
-                                                            <Pencil className="size-3.5" />
-                                                        </Button>
+                                                        <div className="flex shrink-0 items-center">
+                                                            <Button
+                                                                type="button"
+                                                                variant="ghost"
+                                                                size="icon"
+                                                                className="size-7"
+                                                                onClick={() => {
+                                                                    setStockPreselected(product);
+                                                                    setStockOpen(true);
+                                                                }}
+                                                                aria-label={`Ingresar stock de ${product.name}`}
+                                                                title="Ingresar stock"
+                                                            >
+                                                                <PackagePlus className="size-3.5" />
+                                                            </Button>
+                                                            <Button
+                                                                type="button"
+                                                                variant="ghost"
+                                                                size="icon"
+                                                                className="size-7"
+                                                                onClick={() => openEditProduct(product)}
+                                                                aria-label={`Editar ${product.name}`}
+                                                            >
+                                                                <Pencil className="size-3.5" />
+                                                            </Button>
+                                                        </div>
                                                     )}
                                                 </div>
 
                                                 <div className="mt-3 flex items-center justify-between gap-2">
-                                                    <span className="text-base font-bold">
-                                                        {noPrice
-                                                            ? 'Sin precio'
-                                                            : formatCurrency(product.sale_price_cents)}
+                                                    <span className="text-lg font-bold">
+                                                        {noPrice ? 'Sin precio' : formatCurrency(product.sale_price_cents)}
                                                     </span>
                                                     <Badge
                                                         variant={
@@ -568,8 +602,40 @@ export default function PosIndex({
                                                                   : 'outline'
                                                         }
                                                     >
-                                                        Stock: {product.stock}
+                                                        {outOfStock ? 'Agotado' : `${product.stock} en stock`}
                                                     </Badge>
+                                                </div>
+
+                                                <div className="mt-2.5">
+                                                    <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                                                        <div
+                                                            className={cn(
+                                                                'h-full rounded-full transition-all',
+                                                                outOfStock
+                                                                    ? 'bg-destructive'
+                                                                    : product.is_low_stock
+                                                                      ? 'bg-amber-500'
+                                                                      : 'bg-emerald-500',
+                                                            )}
+                                                            style={{
+                                                                width: `${Math.min(100, Math.round((product.stock / Math.max(product.min_stock * 3, 1)) * 100))}%`,
+                                                            }}
+                                                        />
+                                                    </div>
+                                                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 text-[11px] text-muted-foreground">
+                                                        <span>Mínimo {product.min_stock}</span>
+                                                        {can_manage_products && product.unit_cost_cents > 0 && !noPrice && (
+                                                            <span>
+                                                                Margen{' '}
+                                                                {Math.round(
+                                                                    ((product.sale_price_cents - product.unit_cost_cents) /
+                                                                        product.sale_price_cents) *
+                                                                        100,
+                                                                )}
+                                                                %
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                 </div>
                                             </div>
 
@@ -612,7 +678,7 @@ export default function PosIndex({
 
                         {cart.length === 0 ? (
                             <div className="py-8 text-center text-xs text-muted-foreground">
-                                Selecciona productos del catalogo para iniciar una venta.
+                                Selecciona productos del catálogo para iniciar una venta.
                             </div>
                         ) : (
                             <div className="mt-3 divide-y">
@@ -621,7 +687,10 @@ export default function PosIndex({
                                         <div className="min-w-0">
                                             <p className="truncate text-sm font-medium">{item.product_name}</p>
                                             <p className="text-xs text-muted-foreground">
-                                                {formatCurrency(item.unit_price_cents)} c/u
+                                                {formatCurrency(item.unit_price_cents)} c/u ·{' '}
+                                                <span className="font-semibold text-foreground">
+                                                    {formatCurrency(item.unit_price_cents * item.quantity)}
+                                                </span>
                                             </p>
                                         </div>
                                         <div className="flex items-center gap-1.5">
@@ -663,25 +732,26 @@ export default function PosIndex({
                         )}
 
                         <div className="mt-4 space-y-3 border-t pt-3">
+                            <div className="flex items-center justify-between text-xs text-muted-foreground">
+                                <span>{cart.reduce((sum, item) => sum + item.quantity, 0)} artículos</span>
+                                <span>{cart.length} {cart.length === 1 ? 'producto' : 'productos'}</span>
+                            </div>
                             <div className="flex items-center justify-between">
                                 <span className="text-sm text-muted-foreground">Total</span>
                                 <span className="text-xl font-bold">{formatCurrency(cartTotalCents)}</span>
                             </div>
 
                             <div className="space-y-1.5">
-                                <Label htmlFor="pos-member">Cliente (opcional)</Label>
-                                <Select
-                                    id="pos-member"
-                                    value={memberId}
-                                    onChange={(event) => setMemberId(event.target.value)}
-                                >
-                                    <option value="">Cliente de paso</option>
-                                    {members.map((member) => (
-                                        <option key={member.id} value={member.id}>
-                                            {member.full_name} - {member.document_number}
-                                        </option>
-                                    ))}
-                                </Select>
+                                <Label>Cliente (opcional)</Label>
+                                <MemberPicker
+                                    endpoint="/app/pos/members"
+                                    value={selectedMember}
+                                    onChange={setSelectedMember}
+                                    placeholder="Escribe DNI o nombre, o deja cliente de paso"
+                                />
+                                {!selectedMember && (
+                                    <p className="text-[11px] text-muted-foreground">Sin cliente se registra como cliente de paso.</p>
+                                )}
                             </div>
 
                             <div className="space-y-1.5">
@@ -734,7 +804,7 @@ export default function PosIndex({
                             {payMode === 'single' ? (
                                 singleMethod !== 'cash' && (
                                     <div className="space-y-1.5">
-                                        <Label htmlFor="pos-ref">Nro. operacion (opcional)</Label>
+                                        <Label htmlFor="pos-ref">Nro. operación (opcional)</Label>
                                         <Input
                                             id="pos-ref"
                                             value={reference}
@@ -817,15 +887,15 @@ export default function PosIndex({
                             {sales.total} {sales.total === 1 ? 'venta registrada' : 'ventas registradas'}.
                         </p>
                     </div>
-                    <Badge variant="outline">{sales.data.length} en esta pagina</Badge>
+                    <Badge variant="outline">{sales.data.length} en esta página</Badge>
                 </div>
 
                 {sales.data.length === 0 ? (
                     <div className="p-4">
                         <EmptyState
                             icon={ShoppingBag}
-                            title="Todavia no hay ventas registradas"
-                            description="Las ventas de productos que registres en el POS apareceran aqui."
+                            title="Todavía no hay ventas registradas"
+                            description="Las ventas de productos que registres en el POS apareceran aquí."
                         />
                     </div>
                 ) : (
@@ -836,7 +906,7 @@ export default function PosIndex({
                                     <th className="pb-3 pr-4 font-medium">Comprobante</th>
                                     <th className="pb-3 pr-4 font-medium">Cliente</th>
                                     <th className="pb-3 pr-4 font-medium">Productos</th>
-                                    <th className="pb-3 pr-4 font-medium">Metodo</th>
+                                    <th className="pb-3 pr-4 font-medium">Método</th>
                                     <th className="pb-3 pr-4 font-medium">Total</th>
                                     <th className="pb-3 font-medium">Atendido por</th>
                                 </tr>
@@ -878,6 +948,17 @@ export default function PosIndex({
                 </div>
             </div>
 
+            <StockEntryDialog
+                open={stockOpen}
+                onClose={() => {
+                    setStockOpen(false);
+                    setStockPreselected(null);
+                }}
+                products={products}
+                preselected={stockPreselected}
+                recentEntries={recentStockEntries}
+            />
+
             <Dialog open={productOpen} onOpenChange={setProductOpen}>
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
@@ -901,7 +982,7 @@ export default function PosIndex({
                         </div>
                         <div className="grid gap-3 sm:grid-cols-2">
                             <div className="space-y-1.5">
-                                <Label htmlFor="prod-cat">Categoria *</Label>
+                                <Label htmlFor="prod-cat">Categoría *</Label>
                                 <Input
                                     id="prod-cat"
                                     value={productForm.data.category}
@@ -978,7 +1059,7 @@ export default function PosIndex({
                         </div>
                         <div className="grid gap-3 sm:grid-cols-3">
                             <div className="space-y-1.5">
-                                <Label htmlFor="edit-prod-cat">Categoria</Label>
+                                <Label htmlFor="edit-prod-cat">Categoría</Label>
                                 <Input
                                     id="edit-prod-cat"
                                     value={editProductForm.data.category}

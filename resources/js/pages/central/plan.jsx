@@ -28,9 +28,9 @@ export default function CentralPlan({ phases }) {
 
             <PageHeader
                 icon={Layers}
-                eyebrow="Plan de construccion"
+                eyebrow="Plan de construcción"
                 title="Fases del producto"
-                description="Nueve entregables cortos. Cada fase tiene alcance, criterio de aceptacion y dependencias."
+                description="Nueve entregables cortos. Cada fase tiene alcance, criterio de aceptación y dependencias."
             />
 
             <MetricStrip

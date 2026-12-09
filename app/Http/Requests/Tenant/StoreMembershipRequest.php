@@ -71,7 +71,7 @@ class StoreMembershipRequest extends FormRequest
                 if ($overlap) {
                     $validator->errors()->add(
                         'starts_on',
-                        'El cliente ya tiene una membresia vigente. Indica una fecha posterior a su vencimiento.',
+                        'El cliente ya tiene una membresía vigente. Indica una fecha posterior a su vencimiento.',
                     );
 
                     return;
@@ -129,7 +129,7 @@ class StoreMembershipRequest extends FormRequest
                         if ($companionOverlap) {
                             $validator->errors()->add(
                                 'companion_member_ids',
-                                "{$companion->fullName()} ya tiene una membresia vigente en esa fecha.",
+                                "{$companion->fullName()} ya tiene una membresía vigente en esa fecha.",
                             );
                         }
                     }

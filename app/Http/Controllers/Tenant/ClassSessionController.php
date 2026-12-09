@@ -45,7 +45,7 @@ class ClassSessionController extends Controller
             'capacity' => $session->capacity,
         ], TenantContext::get());
 
-        return back()->with('success', 'Sesion programada.');
+        return back()->with('success', 'Sesión programada.');
     }
 
     public function show(Request $request, ClassSession $session): Response
@@ -129,7 +129,7 @@ class ClassSessionController extends Controller
             'status' => $session->status->value,
         ], TenantContext::get());
 
-        return back()->with('success', 'Sesion actualizada.');
+        return back()->with('success', 'Sesión actualizada.');
     }
 
     public function destroy(ClassSession $session): RedirectResponse
@@ -153,7 +153,7 @@ class ClassSessionController extends Controller
             'starts_at' => $session->starts_at->toIso8601String(),
         ], TenantContext::get());
 
-        return back()->with('success', 'Sesion cancelada.');
+        return back()->with('success', 'Sesión cancelada.');
     }
 
     private function sessionDetail(ClassSession $session): array

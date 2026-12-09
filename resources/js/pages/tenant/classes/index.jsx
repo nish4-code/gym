@@ -250,7 +250,7 @@ export default function ClassesIndex({
                                 </Button>
                                 <Button onClick={openSession} disabled={classes.length === 0}>
                                     <CalendarDays className="size-4" />
-                                    Programar sesion
+                                    Programar sesión
                                 </Button>
                             </>
                         )}
@@ -265,7 +265,7 @@ export default function ClassesIndex({
                         icon: CalendarDays,
                         label: 'Sesiones hoy',
                         value: stats.today_sessions,
-                        detail: 'Programadas para el dia',
+                        detail: 'Programadas para el día',
                     },
                     {
                         icon: UserCheck,
@@ -276,7 +276,7 @@ export default function ClassesIndex({
                     },
                     {
                         icon: TrendingUp,
-                        label: 'Ocupacion',
+                        label: 'Ocupación',
                         value: `${stats.occupancy}%`,
                         detail: 'Reservas sobre aforo de hoy',
                         tone: 'warning',
@@ -356,7 +356,7 @@ export default function ClassesIndex({
                             {sessions.length} sesiones programadas en el rango seleccionado.
                         </p>
                     </div>
-                    <Badge variant="outline">{days.length} dias con actividad</Badge>
+                    <Badge variant="outline">{days.length} días con actividad</Badge>
                 </div>
                 <div className="p-4">
                     {days.length === 0 ? (
@@ -365,8 +365,8 @@ export default function ClassesIndex({
                             title="No hay sesiones en esta semana"
                             description={
                                 can_manage_classes
-                                    ? 'Programa la primera sesion con el boton de la cabecera.'
-                                    : 'Cuando el equipo programe sesiones apareceran aqui.'
+                                    ? 'Programa la primera sesión con el boton de la cabecera.'
+                                    : 'Cuando el equipo programe sesiones apareceran aquí.'
                             }
                         />
                     ) : (
@@ -436,7 +436,7 @@ export default function ClassesIndex({
 
                                                 <Button variant="outline" size="sm" className="mt-4" asChild>
                                                     <Link href={`/app/classes/sessions/${session.id}`}>
-                                                        Ver sesion
+                                                        Ver sesión
                                                     </Link>
                                                 </Button>
                                             </div>
@@ -452,9 +452,9 @@ export default function ClassesIndex({
             <div className="mt-4 overflow-hidden rounded-xl border bg-card">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
                     <div>
-                        <p className="text-sm font-semibold">Catalogo de clases</p>
+                        <p className="text-sm font-semibold">Catálogo de clases</p>
                         <p className="mt-0.5 text-xs text-muted-foreground">
-                            Tipos de clase, duracion y aforo por defecto.
+                            Tipos de clase, duración y aforo por defecto.
                         </p>
                     </div>
                     {can_manage_classes && (
@@ -469,7 +469,7 @@ export default function ClassesIndex({
                     <div className="p-4">
                         <EmptyState
                             icon={Dumbbell}
-                            title="Todavia no hay clases en el catalogo"
+                            title="Todavía no hay clases en el catálogo"
                             description="Crea el primer tipo de clase para programar sesiones."
                             action={
                                 can_manage_classes && (
@@ -487,7 +487,7 @@ export default function ClassesIndex({
                             <thead>
                                 <tr className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
                                     <th className="pb-3 pr-4 font-medium">Clase</th>
-                                    <th className="pb-3 pr-4 font-medium">Duracion</th>
+                                    <th className="pb-3 pr-4 font-medium">Duración</th>
                                     <th className="pb-3 pr-4 font-medium">Aforo</th>
                                     <th className="pb-3 pr-4 font-medium">Sesiones</th>
                                     <th className="pb-3 pr-4 font-medium">Estado</th>
@@ -502,7 +502,7 @@ export default function ClassesIndex({
                                         <td className="py-3 pr-4">
                                             <p className="font-medium">{gymClass.name}</p>
                                             <p className="text-xs text-muted-foreground">
-                                                {gymClass.description || 'Sin descripcion'}
+                                                {gymClass.description || 'Sin descripción'}
                                             </p>
                                         </td>
                                         <td className="py-3 pr-4 text-muted-foreground">
@@ -566,7 +566,7 @@ export default function ClassesIndex({
             </div>
 
             <p className="mt-4 text-xs text-muted-foreground">
-                Ultima actualizacion {formatDateTime(new Date().toISOString())}.
+                Última actualización {formatDateTime(new Date().toISOString())}.
             </p>
 
             <Dialog open={classOpen} onOpenChange={setClassOpen}>
@@ -574,7 +574,7 @@ export default function ClassesIndex({
                     <DialogHeader>
                         <DialogTitle>{editingClass ? `Editar ${editingClass.name}` : 'Nueva clase'}</DialogTitle>
                         <DialogDescription>
-                            Define el nombre, la duracion y el aforo por defecto de la clase.
+                            Define el nombre, la duración y el aforo por defecto de la clase.
                         </DialogDescription>
                     </DialogHeader>
                     <form onSubmit={submitClass} className="space-y-4">
@@ -590,7 +590,7 @@ export default function ClassesIndex({
                                 <ErrorText>{classForm.errors.name}</ErrorText>
                             </div>
                             <div className="space-y-2">
-                                <Label htmlFor="class-description">Descripcion</Label>
+                                <Label htmlFor="class-description">Descripción</Label>
                                 <Input
                                     id="class-description"
                                     value={classForm.data.description}
@@ -600,7 +600,7 @@ export default function ClassesIndex({
                                 <ErrorText>{classForm.errors.description}</ErrorText>
                             </div>
                             <div className="space-y-2">
-                                <Label htmlFor="class-duration">Duracion (minutos)</Label>
+                                <Label htmlFor="class-duration">Duración (minutos)</Label>
                                 <Input
                                     id="class-duration"
                                     type="number"
@@ -648,8 +648,8 @@ export default function ClassesIndex({
             <Dialog open={sessionOpen} onOpenChange={setSessionOpen}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Programar sesion</DialogTitle>
-                        <DialogDescription>La duracion se toma del catalogo de la clase.</DialogDescription>
+                        <DialogTitle>Programar sesión</DialogTitle>
+                        <DialogDescription>La duración se toma del catálogo de la clase.</DialogDescription>
                     </DialogHeader>
                     <form onSubmit={submitSession} className="space-y-4">
                         <div className="space-y-2">
@@ -737,7 +737,7 @@ export default function ClassesIndex({
                                 Cancelar
                             </Button>
                             <Button type="submit" disabled={sessionForm.processing}>
-                                Programar sesion
+                                Programar sesión
                             </Button>
                         </DialogFooter>
                     </form>

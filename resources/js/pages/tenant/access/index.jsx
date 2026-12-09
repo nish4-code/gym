@@ -1,22 +1,29 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import {
     ArrowLeftRight,
+    CalendarClock,
     Camera,
     CheckCircle2,
+    Clock,
     Download,
     DoorOpen,
+    IdCard,
     KeyRound,
+    LoaderCircle,
     LogIn,
     LogOut,
     QrCode,
     Search,
+    SearchX,
     ShieldAlert,
     UserCheck,
     Users,
     X,
 } from 'lucide-react';
+import { useDebouncedSearch } from '@/hooks/use-debounce';
+import { useMemberLookup } from '@/hooks/use-member-lookup';
 import { TenantLayout } from '@/layouts/tenant-layout';
 import { AccessResultBadge } from '@/components/class-status-badge';
 import { EmptyState } from '@/components/empty-state';
@@ -143,7 +150,14 @@ function MemberQrDialog({ member, onClose }) {
 
 function CameraScannerDialog({ open, onClose, onDetected }) {
     const videoRef = useRef(null);
+    const onCloseRef = useRef(onClose);
+    const onDetectedRef = useRef(onDetected);
     const [error, setError] = useState('');
+
+    useEffect(() => {
+        onCloseRef.current = onClose;
+        onDetectedRef.current = onDetected;
+    }, [onClose, onDetected]);
 
     useEffect(() => {
         if (!open) {
@@ -159,7 +173,7 @@ function CameraScannerDialog({ open, onClose, onDetected }) {
 
             if (typeof window === 'undefined' || !('BarcodeDetector' in window)) {
                 setError(
-                    'Tu navegador no soporta lectura QR directa por camara. Usa un lector QR USB/Bluetooth o escribe el DNI en el campo rapido.',
+                    'Tu navegador no soporta lectura QR directa por camara. Usa un lector QR USB/Bluetooth o escribe el DNI en el campo rápido.',
                 );
                 return;
             }
@@ -197,8 +211,8 @@ function CameraScannerDialog({ open, onClose, onDetected }) {
 
                             if (codes.length > 0 && codes[0].rawValue) {
                                 stopped = true;
-                                onDetected(codes[0].rawValue);
-                                onClose();
+                                onDetectedRef.current(codes[0].rawValue);
+                                onCloseRef.current();
                                 return;
                             }
                         } catch {
@@ -225,7 +239,7 @@ function CameraScannerDialog({ open, onClose, onDetected }) {
                 stream.getTracks().forEach((track) => track.stop());
             }
         };
-    }, [open, onClose, onDetected]);
+    }, [open]);
 
     return (
         <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && onClose()}>
@@ -258,9 +272,102 @@ function CameraScannerDialog({ open, onClose, onDetected }) {
     );
 }
 
+function ResultRow({ member, active, directionMode, submitting, onRegister, onShowQr, onHover }) {
+    const nextDirection = directionMode === 'auto' ? (member.is_inside ? 'out' : 'in') : directionMode;
+    const membership = member.membership;
+
+    return (
+        <div
+            onMouseEnter={onHover}
+            className={cn(
+                'flex flex-col gap-3 px-3 py-3 transition-colors sm:flex-row sm:items-center sm:justify-between',
+                active && 'bg-primary/5',
+            )}
+        >
+            <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <p className="text-sm font-semibold">{member.full_name}</p>
+                    <span className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs">
+                        <IdCard className="size-3 text-muted-foreground" />
+                        {member.document_number}
+                    </span>
+                    {member.is_inside && <Badge variant="success">En sala</Badge>}
+                    {!member.is_active && <Badge variant="warning">{member.status_label}</Badge>}
+                    {!member.has_active_membership && <Badge variant="destructive">Sin membresía</Badge>}
+                </div>
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                    {membership ? (
+                        <span className="inline-flex items-center gap-1">
+                            <CalendarClock className="size-3" />
+                            {membership.plan_name ?? 'Plan'} · vence {formatDate(membership.ends_on)}
+                            {' '}
+                            <span
+                                className={cn(
+                                    'font-medium',
+                                    membership.days_left <= 5 ? 'text-amber-600 dark:text-amber-400' : 'text-foreground',
+                                )}
+                            >
+                                ({membership.days_left} {membership.days_left === 1 ? 'día' : 'días'})
+                            </span>
+                        </span>
+                    ) : (
+                        <span>Sin plan vigente</span>
+                    )}
+                    {member.last_check_in && (
+                        <span className="inline-flex items-center gap-1">
+                            <Clock className="size-3" />
+                            Último registro hoy {formatTime(member.last_check_in)}
+                        </span>
+                    )}
+                </div>
+            </div>
+            <div className="flex items-center gap-1.5">
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={onShowQr}
+                    aria-label={`Ver QR de ${member.full_name}`}
+                    title="Ver carnet QR"
+                >
+                    <QrCode className="size-4" />
+                </Button>
+                <Button
+                    type="button"
+                    size="sm"
+                    className="flex-1 sm:flex-none"
+                    variant={nextDirection === 'out' ? 'outline' : 'default'}
+                    disabled={submitting}
+                    onClick={() => onRegister(nextDirection)}
+                >
+                    {nextDirection === 'out' ? (
+                        <>
+                            <LogOut className="size-3.5" />
+                            Marcar salida
+                        </>
+                    ) : (
+                        <>
+                            <LogIn className="size-3.5" />
+                            Marcar entrada
+                        </>
+                    )}
+                </Button>
+            </div>
+        </div>
+    );
+}
+
+function formatTime(value) {
+    if (!value) {
+        return '';
+    }
+
+    return new Date(value).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
+}
+
 export default function AccessIndex({
     logs,
-    members,
+    inside_members: insideMembers,
     filters,
     stats,
     can_manage_access,
@@ -274,41 +381,35 @@ export default function AccessIndex({
     const [scanError, setScanError] = useState('');
     const [qrMember, setQrMember] = useState(null);
     const [cameraOpen, setCameraOpen] = useState(false);
+    const [activeIndex, setActiveIndex] = useState(0);
     const scanInputRef = useRef(null);
+
+    const lookup = useMemberLookup('/app/access/members', scanInput);
+    const matchedMembers = lookup.isStale ? [] : lookup.results;
+    const trimmedScan = scanInput.trim();
+    const searching = lookup.pending || lookup.loading;
 
     useEffect(() => {
         setDate(filters.date ?? '');
         setSearch(filters.search ?? '');
     }, [filters.date, filters.search]);
 
-    const insideMembers = useMemo(() => members.filter((member) => member.is_inside), [members]);
-
-    const matchedMembers = useMemo(() => {
-        const needle = scanInput.trim().toLowerCase().replace(/^pulso:/, '');
-
-        if (!needle) {
-            return [];
-        }
-
-        return members
-            .filter(
-                (member) =>
-                    member.full_name.toLowerCase().includes(needle) ||
-                    member.document_number.toLowerCase().includes(needle),
-            )
-            .slice(0, 6);
-    }, [members, scanInput]);
+    useEffect(() => {
+        setActiveIndex(0);
+    }, [lookup.results]);
 
     const applyFilters = (overrides = {}) => {
         router.get(
             '/app/access',
             {
                 date: overrides.date ?? date,
-                search: overrides.search ?? (search || undefined),
+                search: (overrides.search ?? search) || undefined,
             },
-            { preserveState: true, replace: true },
+            { preserveState: true, preserveScroll: true, replace: true },
         );
     };
+
+    useDebouncedSearch(search, filters.search, (value) => applyFilters({ search: value }));
 
     const registerCheckIn = ({ memberId = null, code = null, direction = directionMode, method = 'manual' }) => {
         if (submitting) {
@@ -342,28 +443,43 @@ export default function AccessIndex({
 
     const handleScanSubmit = (event) => {
         event.preventDefault();
-        const trimmed = scanInput.trim();
 
-        if (!trimmed) {
+        if (!trimmedScan) {
             return;
         }
 
-        const isQrPayload = /^pulso:/i.test(trimmed);
+        const isQrPayload = /^pulso:/i.test(trimmedScan);
+        const method = isQrPayload ? 'qr' : 'manual';
 
-        if (matchedMembers.length === 1) {
-            registerCheckIn({
-                memberId: matchedMembers[0].id,
-                direction: directionMode,
-                method: isQrPayload ? 'qr' : 'manual',
-            });
+        if (matchedMembers.length > 0 && !isQrPayload) {
+            const member = matchedMembers[Math.min(activeIndex, matchedMembers.length - 1)];
+            const exactDocument = matchedMembers.find((item) => item.document_number === trimmedScan);
+
+            registerCheckIn({ memberId: (exactDocument ?? member).id, direction: directionMode, method });
             return;
         }
 
-        registerCheckIn({
-            code: trimmed,
-            direction: directionMode,
-            method: isQrPayload ? 'qr' : 'manual',
-        });
+        registerCheckIn({ code: trimmedScan, direction: directionMode, method });
+    };
+
+    const handleScanKeyDown = (event) => {
+        if (matchedMembers.length === 0) {
+            return;
+        }
+
+        if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            setActiveIndex((current) => (current + 1) % matchedMembers.length);
+        }
+
+        if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            setActiveIndex((current) => (current - 1 + matchedMembers.length) % matchedMembers.length);
+        }
+
+        if (event.key === 'Escape') {
+            setScanInput('');
+        }
     };
 
     return (
@@ -372,9 +488,9 @@ export default function AccessIndex({
 
             <PageHeader
                 icon={KeyRound}
-                eyebrow="Operacion y asistencia"
+                eyebrow="Operación y asistencia"
                 title="Control de asistencia"
-                description="Marca entradas y salidas en un segundo escaneando el QR, escribiendo el DNI o haciendo clic sobre el cliente."
+                description="Marca entradas y salidas en un segundo escaneando el QR, escribiendo el DNI o buscando al cliente por su nombre."
                 actions={
                     <>
                         {can_view_classes && (
@@ -396,22 +512,22 @@ export default function AccessIndex({
             />
 
             {can_manage_access && (
-                <div className="mt-6 rounded-xl border bg-card p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="mt-6 rounded-xl border bg-card p-3 sm:p-4">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex items-center gap-2">
-                            <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                                 <QrCode className="size-4" />
                             </div>
                             <div>
-                                <p className="text-sm font-semibold">Marcacion rapida (QR o DNI)</p>
+                                <p className="text-sm font-semibold">Marcación rápida por DNI, nombre o QR</p>
                                 <p className="text-xs text-muted-foreground">
-                                    Escanea con lector USB/camara o busca por nombre y presiona Enter.
+                                    Escribe el DNI y los resultados aparecen solos. Usa las flechas y Enter para marcar.
                                 </p>
                             </div>
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
-                            <div className="inline-flex rounded-lg border bg-muted/40 p-0.5 text-xs">
+                            <div className="inline-flex flex-1 rounded-lg border bg-muted/40 p-0.5 text-xs sm:flex-none">
                                 {[
                                     { value: 'auto', label: 'Auto' },
                                     { value: 'in', label: 'Entrada' },
@@ -422,7 +538,7 @@ export default function AccessIndex({
                                         type="button"
                                         onClick={() => setDirectionMode(mode.value)}
                                         className={cn(
-                                            'rounded-md px-2.5 py-1 font-medium transition-colors',
+                                            'flex-1 rounded-md px-2.5 py-1.5 font-medium transition-colors sm:flex-none sm:py-1',
                                             directionMode === mode.value
                                                 ? 'bg-background text-foreground shadow-xs'
                                                 : 'text-muted-foreground hover:text-foreground',
@@ -432,134 +548,94 @@ export default function AccessIndex({
                                     </button>
                                 ))}
                             </div>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => setCameraOpen(true)}
-                            >
+                            <Button type="button" variant="outline" size="sm" onClick={() => setCameraOpen(true)}>
                                 <Camera className="size-4" />
-                                Camara QR
+                                Cámara QR
                             </Button>
                         </div>
                     </div>
 
-                    <form onSubmit={handleScanSubmit} className="mt-3 flex flex-wrap gap-2">
-                        <div className="relative min-w-60 flex-1">
-                            <QrCode className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <form onSubmit={handleScanSubmit} className="mt-3 flex flex-col gap-2 sm:flex-row">
+                        <div className="relative flex-1">
+                            <IdCard className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                             <Input
                                 ref={scanInputRef}
                                 autoFocus
+                                autoComplete="off"
+                                inputMode="search"
                                 value={scanInput}
+                                onKeyDown={handleScanKeyDown}
                                 onChange={(event) => {
                                     setScanInput(event.target.value);
                                     setScanError('');
                                 }}
-                                placeholder="Escanea el codigo QR o escribe DNI / nombre del cliente..."
-                                className="h-10 pl-9 pr-9 text-sm"
+                                placeholder="Escribe el DNI, el nombre o escanea el código QR..."
+                                className="h-11 pl-9 pr-16 text-base sm:text-sm"
                             />
-                            {scanInput && (
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setScanInput('');
-                                        setScanError('');
-                                        scanInputRef.current?.focus();
-                                    }}
-                                    aria-label="Limpiar"
-                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                                >
-                                    <X className="size-4" />
-                                </button>
-                            )}
+                            <div className="absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
+                                {searching && <LoaderCircle className="size-4 animate-spin text-muted-foreground" />}
+                                {scanInput && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setScanInput('');
+                                            setScanError('');
+                                            scanInputRef.current?.focus();
+                                        }}
+                                        aria-label="Limpiar"
+                                        className="text-muted-foreground hover:text-foreground"
+                                    >
+                                        <X className="size-4" />
+                                    </button>
+                                )}
+                            </div>
                         </div>
-                        <Button type="submit" disabled={submitting || !scanInput.trim()} className="h-10">
+                        <Button type="submit" disabled={submitting || !trimmedScan} className="h-11">
                             <UserCheck className="size-4" />
                             Marcar
                         </Button>
                     </form>
 
                     {scanError && <p className="mt-2 text-xs text-destructive">{scanError}</p>}
+                    {lookup.error && <p className="mt-2 text-xs text-destructive">{lookup.error}</p>}
+
+                    {trimmedScan.length === 1 && (
+                        <p className="mt-2 text-xs text-muted-foreground">Escribe al menos 2 caracteres para buscar.</p>
+                    )}
 
                     {matchedMembers.length > 0 && (
-                        <div className="mt-3 divide-y rounded-lg border bg-background">
-                            {matchedMembers.map((member) => {
-                                const nextDirection =
-                                    directionMode === 'auto'
-                                        ? member.is_inside
-                                            ? 'out'
-                                            : 'in'
-                                        : directionMode;
+                        <div className="mt-3 divide-y overflow-hidden rounded-lg border bg-background">
+                            {matchedMembers.map((member, index) => (
+                                <ResultRow
+                                    key={member.id}
+                                    member={member}
+                                    active={index === activeIndex}
+                                    directionMode={directionMode}
+                                    submitting={submitting}
+                                    onHover={() => setActiveIndex(index)}
+                                    onShowQr={() => setQrMember(member)}
+                                    onRegister={(direction) =>
+                                        registerCheckIn({ memberId: member.id, direction, method: 'manual' })
+                                    }
+                                />
+                            ))}
+                        </div>
+                    )}
 
-                                return (
-                                    <div
-                                        key={member.id}
-                                        className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5"
-                                    >
-                                        <div className="min-w-0">
-                                            <div className="flex flex-wrap items-center gap-2">
-                                                <p className="text-sm font-medium">{member.full_name}</p>
-                                                <span className="text-xs text-muted-foreground">
-                                                    {member.document_number}
-                                                </span>
-                                                {member.is_inside && (
-                                                    <Badge variant="success">En sala</Badge>
-                                                )}
-                                                {!member.has_active_membership && (
-                                                    <Badge variant="destructive">Sin membresia</Badge>
-                                                )}
-                                            </div>
-                                        </div>
-                                        <div className="flex items-center gap-1.5">
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="icon"
-                                                onClick={() => setQrMember(member)}
-                                                aria-label={`Ver QR de ${member.full_name}`}
-                                                title="Ver carnet QR"
-                                            >
-                                                <QrCode className="size-4" />
-                                            </Button>
-                                            <Button
-                                                type="button"
-                                                size="sm"
-                                                variant={nextDirection === 'out' ? 'outline' : 'default'}
-                                                disabled={submitting}
-                                                onClick={() =>
-                                                    registerCheckIn({
-                                                        memberId: member.id,
-                                                        direction: nextDirection,
-                                                        method: 'manual',
-                                                    })
-                                                }
-                                            >
-                                                {nextDirection === 'out' ? (
-                                                    <>
-                                                        <LogOut className="size-3.5" />
-                                                        Marcar salida
-                                                    </>
-                                                ) : (
-                                                    <>
-                                                        <LogIn className="size-3.5" />
-                                                        Marcar entrada
-                                                    </>
-                                                )}
-                                            </Button>
-                                        </div>
-                                    </div>
-                                );
-                            })}
+                    {!searching && !lookup.isStale && trimmedScan.length >= 2 && matchedMembers.length === 0 && !lookup.error && (
+                        <div className="mt-3 flex items-center gap-2 rounded-lg border border-dashed px-3 py-3 text-xs text-muted-foreground">
+                            <SearchX className="size-4 shrink-0" />
+                            No hay clientes con "{trimmedScan}". Si es un código QR presiona Enter para validarlo.
                         </div>
                     )}
 
                     {insideMembers.length > 0 && (
                         <div className="mt-3 border-t pt-3">
                             <p className="mb-2 text-xs font-medium text-muted-foreground">
-                                En el gimnasio ahora ({insideMembers.length}) · clic para marcar salida rapida:
+                                En el gimnasio ahora ({insideMembers.length}) · toca para marcar salida rápida:
                             </p>
                             <div className="flex flex-wrap gap-1.5">
-                                {insideMembers.slice(0, 12).map((member) => (
+                                {insideMembers.slice(0, 24).map((member) => (
                                     <button
                                         key={member.id}
                                         type="button"
@@ -571,11 +647,13 @@ export default function AccessIndex({
                                                 method: 'manual',
                                             })
                                         }
-                                        className="inline-flex items-center gap-1.5 rounded-full border bg-muted/40 px-2.5 py-1 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-accent"
+                                        title={`Entró ${formatTime(member.checked_in_at)}`}
+                                        className="inline-flex max-w-full items-center gap-1.5 rounded-full border bg-muted/40 px-2.5 py-1 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-accent"
                                     >
-                                        <span className="size-1.5 rounded-full bg-emerald-500" />
-                                        <span>{member.full_name}</span>
-                                        <LogOut className="size-3 text-muted-foreground" />
+                                        <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" />
+                                        <span className="truncate">{member.full_name}</span>
+                                        <span className="text-muted-foreground">{formatTime(member.checked_in_at)}</span>
+                                        <LogOut className="size-3 shrink-0 text-muted-foreground" />
                                     </button>
                                 ))}
                             </div>
@@ -596,7 +674,7 @@ export default function AccessIndex({
                     },
                     {
                         icon: UserCheck,
-                        label: 'Asistencias del dia',
+                        label: 'Asistencias del día',
                         value: stats.total,
                         detail: `${stats.unique_members} clientes distintos · ${formatDate(filters.date)}`,
                     },
@@ -604,20 +682,20 @@ export default function AccessIndex({
                         icon: CheckCircle2,
                         label: 'Permitidos',
                         value: stats.granted,
-                        detail: 'Con membresia vigente',
+                        detail: 'Con membresía vigente',
                         tone: 'success',
                     },
                     {
                         icon: ShieldAlert,
                         label: 'Denegados',
                         value: stats.denied,
-                        detail: 'Sin membresia o inactivos',
+                        detail: 'Sin membresía o inactivos',
                         tone: 'danger',
                     },
                 ]}
             />
 
-            <div className="mt-4 flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3">
+            <div className="mt-4 grid gap-3 rounded-xl border bg-card p-3 sm:grid-cols-[11rem_1fr]">
                 <div className="space-y-1.5">
                     <Label htmlFor="access-date">Fecha</Label>
                     <Input
@@ -628,31 +706,27 @@ export default function AccessIndex({
                             setDate(event.target.value);
                             applyFilters({ date: event.target.value });
                         }}
-                        className="w-full sm:w-44"
                     />
                 </div>
                 <form
-                    className="relative min-w-52 flex-1"
+                    className="space-y-1.5"
                     onSubmit={(event) => {
                         event.preventDefault();
                         applyFilters();
                     }}
                 >
-                    <Label htmlFor="access-search" className="mb-1.5 block">
-                        Filtrar historial por cliente
-                    </Label>
-                    <Search className="pointer-events-none absolute bottom-2.5 left-3 size-4 text-muted-foreground" />
-                    <Input
-                        id="access-search"
-                        value={search}
-                        onChange={(event) => setSearch(event.target.value)}
-                        placeholder="Nombre o documento"
-                        className="pl-9"
-                    />
+                    <Label htmlFor="access-search">Filtrar historial por DNI o nombre</Label>
+                    <div className="relative">
+                        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                            id="access-search"
+                            value={search}
+                            onChange={(event) => setSearch(event.target.value)}
+                            placeholder="Escribe un DNI o nombre, se filtra automáticamente"
+                            className="pl-9"
+                        />
+                    </div>
                 </form>
-                <Button type="button" variant="outline" onClick={() => applyFilters()}>
-                    Filtrar
-                </Button>
             </div>
 
             <div className="mt-4 overflow-hidden rounded-xl border bg-card">
@@ -666,7 +740,7 @@ export default function AccessIndex({
                             {logs.total} registros en la fecha seleccionada.
                         </p>
                     </div>
-                    <Badge variant="outline">{logs.data.length} en esta pagina</Badge>
+                    <Badge variant="outline">{logs.data.length} en esta página</Badge>
                 </div>
 
                 {logs.data.length === 0 ? (
@@ -676,73 +750,110 @@ export default function AccessIndex({
                             title="No hay asistencias registradas"
                             description={
                                 can_manage_access
-                                    ? 'Escanea un codigo QR o busca un cliente arriba para marcar su entrada.'
-                                    : 'Las asistencias del dia apareceran aqui.'
+                                    ? 'Escribe un DNI o escanea un código QR arriba para marcar su entrada.'
+                                    : 'Las asistencias del día aparecerán aquí.'
                             }
                         />
                     </div>
                 ) : (
-                    <div className="overflow-x-auto px-4 py-3">
-                        <table className="w-full text-sm">
-                            <thead>
-                                <tr className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
-                                    <th className="pb-3 pr-4 font-medium">Hora</th>
-                                    <th className="pb-3 pr-4 font-medium">Cliente</th>
-                                    <th className="pb-3 pr-4 font-medium">Tipo</th>
-                                    <th className="pb-3 pr-4 font-medium">Metodo</th>
-                                    <th className="pb-3 pr-4 font-medium">Resultado</th>
-                                    <th className="pb-3 pr-4 font-medium">Clase</th>
-                                    <th className="pb-3 text-right font-medium">QR</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {logs.data.map((log) => (
-                                    <tr key={log.id} className="border-b last:border-0">
-                                        <td className="py-3 pr-4 text-muted-foreground">
-                                            {formatDateTime(log.checked_in_at)}
-                                        </td>
-                                        <td className="py-3 pr-4">
-                                            <p className="font-medium">{log.member.full_name}</p>
-                                            <p className="text-xs text-muted-foreground">
-                                                {log.member.document_number}
-                                            </p>
-                                        </td>
-                                        <td className="py-3 pr-4">
+                    <>
+                        <div className="divide-y md:hidden">
+                            {logs.data.map((log) => (
+                                <div key={log.id} className="flex items-start justify-between gap-3 px-4 py-3">
+                                    <div className="min-w-0">
+                                        <p className="truncate text-sm font-medium">{log.member.full_name}</p>
+                                        <p className="text-xs text-muted-foreground">
+                                            {log.member.document_number} · {formatTime(log.checked_in_at)} · {log.method_label}
+                                        </p>
+                                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                                             <Badge variant="outline">{log.direction_label}</Badge>
-                                        </td>
-                                        <td className="py-3 pr-4 text-muted-foreground">{log.method_label}</td>
-                                        <td className="py-3 pr-4">
                                             <AccessResultBadge granted={log.granted} />
-                                            {log.reason && (
-                                                <p className="mt-1 text-xs text-muted-foreground">{log.reason}</p>
-                                            )}
-                                        </td>
-                                        <td className="py-3 pr-4 text-muted-foreground">
-                                            {log.class_name || 'Libre'}
-                                        </td>
-                                        <td className="py-3 text-right">
-                                            {log.member?.document_number && (
-                                                <Button
-                                                    type="button"
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    onClick={() =>
-                                                        setQrMember({
-                                                            ...log.member,
-                                                            qr_code: `PULSO:${log.member.document_number}`,
-                                                        })
-                                                    }
-                                                    aria-label={`Ver QR de ${log.member.full_name}`}
-                                                >
-                                                    <QrCode className="size-4" />
-                                                </Button>
-                                            )}
-                                        </td>
+                                            {log.class_name && <Badge variant="secondary">{log.class_name}</Badge>}
+                                        </div>
+                                        {log.reason && <p className="mt-1 text-xs text-muted-foreground">{log.reason}</p>}
+                                    </div>
+                                    {log.member?.document_number && (
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            onClick={() =>
+                                                setQrMember({
+                                                    ...log.member,
+                                                    qr_code: `PULSO:${log.member.document_number}`,
+                                                })
+                                            }
+                                            aria-label={`Ver QR de ${log.member.full_name}`}
+                                        >
+                                            <QrCode className="size-4" />
+                                        </Button>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+
+                        <div className="hidden overflow-x-auto px-4 py-3 md:block">
+                            <table className="w-full text-sm">
+                                <thead>
+                                    <tr className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
+                                        <th className="pb-3 pr-4 font-medium">Hora</th>
+                                        <th className="pb-3 pr-4 font-medium">Cliente</th>
+                                        <th className="pb-3 pr-4 font-medium">Tipo</th>
+                                        <th className="pb-3 pr-4 font-medium">Método</th>
+                                        <th className="pb-3 pr-4 font-medium">Resultado</th>
+                                        <th className="pb-3 pr-4 font-medium">Clase</th>
+                                        <th className="pb-3 text-right font-medium">QR</th>
                                     </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                                </thead>
+                                <tbody>
+                                    {logs.data.map((log) => (
+                                        <tr key={log.id} className="border-b last:border-0">
+                                            <td className="py-3 pr-4 text-muted-foreground">
+                                                {formatDateTime(log.checked_in_at)}
+                                            </td>
+                                            <td className="py-3 pr-4">
+                                                <p className="font-medium">{log.member.full_name}</p>
+                                                <p className="text-xs text-muted-foreground">
+                                                    {log.member.document_number}
+                                                </p>
+                                            </td>
+                                            <td className="py-3 pr-4">
+                                                <Badge variant="outline">{log.direction_label}</Badge>
+                                            </td>
+                                            <td className="py-3 pr-4 text-muted-foreground">{log.method_label}</td>
+                                            <td className="py-3 pr-4">
+                                                <AccessResultBadge granted={log.granted} />
+                                                {log.reason && (
+                                                    <p className="mt-1 text-xs text-muted-foreground">{log.reason}</p>
+                                                )}
+                                            </td>
+                                            <td className="py-3 pr-4 text-muted-foreground">
+                                                {log.class_name || 'Libre'}
+                                            </td>
+                                            <td className="py-3 text-right">
+                                                {log.member?.document_number && (
+                                                    <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        onClick={() =>
+                                                            setQrMember({
+                                                                ...log.member,
+                                                                qr_code: `PULSO:${log.member.document_number}`,
+                                                            })
+                                                        }
+                                                        aria-label={`Ver QR de ${log.member.full_name}`}
+                                                    >
+                                                        <QrCode className="size-4" />
+                                                    </Button>
+                                                )}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </>
                 )}
 
                 <div className="px-4 pb-3">

@@ -44,7 +44,7 @@ class StoreTeamMemberRequest extends FormRequest
                 if ($used >= $limit) {
                     $validator->errors()->add(
                         'plan',
-                        "El plan {$tenant->plan->name} permite {$limit} usuarios y ya estan en uso.",
+                        "El plan {$tenant->plan->name} permite {$limit} usuarios y ya están en uso.",
                     );
                 }
             },

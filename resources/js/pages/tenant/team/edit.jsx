@@ -84,7 +84,7 @@ export default function TeamEdit({ member, roles, is_self, can_delete }) {
                             </div>
 
                             <div className="space-y-2">
-                                <Label htmlFor="password">Nueva contrasena</Label>
+                                <Label htmlFor="password">Nueva contraseña</Label>
                                 <Input
                                     id="password"
                                     type="password"
@@ -99,14 +99,14 @@ export default function TeamEdit({ member, roles, is_self, can_delete }) {
                             </div>
 
                             <div className="space-y-2">
-                                <Label htmlFor="password_confirmation">Confirmar contrasena</Label>
+                                <Label htmlFor="password_confirmation">Confirmar contraseña</Label>
                                 <Input
                                     id="password_confirmation"
                                     type="password"
                                     autoComplete="new-password"
                                     value={form.data.password_confirmation}
                                     onChange={(event) => form.setData('password_confirmation', event.target.value)}
-                                    placeholder="Repite la nueva contrasena"
+                                    placeholder="Repite la nueva contraseña"
                                 />
                             </div>
                         </CardContent>
@@ -120,7 +120,7 @@ export default function TeamEdit({ member, roles, is_self, can_delete }) {
                                     Eliminar miembro
                                 </CardTitle>
                                 <CardDescription>
-                                    Esta accion quita el acceso al panel y no se puede deshacer.
+                                    Esta acción quita el acceso al panel y no se puede deshacer.
                                 </CardDescription>
                             </CardHeader>
                             <CardContent>
@@ -128,7 +128,7 @@ export default function TeamEdit({ member, roles, is_self, can_delete }) {
                                     <div className="flex flex-wrap items-center gap-2">
                                         <Button type="button" variant="destructive" onClick={remove}>
                                             <Trash2 className="size-4" />
-                                            Confirmar eliminacion
+                                            Confirmar eliminación
                                         </Button>
                                         <Button type="button" variant="ghost" onClick={() => setConfirming(false)}>
                                             Cancelar
@@ -160,7 +160,7 @@ export default function TeamEdit({ member, roles, is_self, can_delete }) {
                                 <ShieldCheck className="size-4 text-primary" />
                                 Rol
                             </CardTitle>
-                            <CardDescription>Define que puede hacer esta persona.</CardDescription>
+                            <CardDescription>Define qué puede hacer esta persona.</CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-3">
                             {roles.map((role) => (

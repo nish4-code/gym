@@ -275,7 +275,7 @@ class TenantTeamTest extends TestCase
         $this->actingAs($reception)
             ->get('http://demo.localhost/app')
             ->assertInertia(fn (Assert $page) => $page
-                ->where('auth.user.role_label', 'Recepcion')
+                ->where('auth.user.role_label', 'Recepción')
                 ->where('auth.user.permissions.manage_team', false)
                 ->where('auth.user.permissions.assign_roles', false));
     }

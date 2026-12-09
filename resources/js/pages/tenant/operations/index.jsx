@@ -379,11 +379,11 @@ export default function OperationsIndex({ incidents, items, movements, templates
 
     return (
         <TenantLayout>
-            <Head title="Operacion diaria" />
+            <Head title="Operación diaria" />
 
             <PageHeader
                 icon={ClipboardCheck}
-                eyebrow="Operacion diaria"
+                eyebrow="Operación diaria"
                 title="Incidencias, inventario y checklists"
                 description="Registra incidencias, controla el stock y ejecuta las rutinas de apertura y cierre desde un solo lugar."
                 meta={
@@ -416,7 +416,7 @@ export default function OperationsIndex({ incidents, items, movements, templates
                         icon: Package,
                         label: 'Articulos',
                         value: stats.inventory_items,
-                        detail: `${stats.low_stock} bajo minimo`,
+                        detail: `${stats.low_stock} bajo mínimo`,
                         tone: stats.low_stock > 0 ? 'warning' : 'primary',
                     },
                     {
@@ -497,7 +497,7 @@ export default function OperationsIndex({ incidents, items, movements, templates
                                                     </Badge>
                                                 </div>
                                                 <p className="mt-1 text-xs text-muted-foreground">
-                                                    {incident.location || 'Sin ubicacion'} · reportada por{' '}
+                                                    {incident.location || 'Sin ubicación'} · reportada por{' '}
                                                     {incident.reporter ?? 'sistema'} ·{' '}
                                                     {formatDateTime(incident.created_at)}
                                                 </p>
@@ -513,7 +513,7 @@ export default function OperationsIndex({ incidents, items, movements, templates
                                                 )}
                                                 {incident.resolution && (
                                                     <p className="mt-2 rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
-                                                        Resolucion: {incident.resolution}
+                                                        Resolución: {incident.resolution}
                                                     </p>
                                                 )}
                                             </div>
@@ -627,7 +627,7 @@ export default function OperationsIndex({ incidents, items, movements, templates
                                         <tr className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
                                             <th className="pb-3 pr-4 font-medium">Articulo</th>
                                             <th className="pb-3 pr-4 font-medium">Stock</th>
-                                            <th className="pb-3 pr-4 font-medium">Minimo</th>
+                                            <th className="pb-3 pr-4 font-medium">Mínimo</th>
                                             <th className="pb-3 pr-4 font-medium">Coste</th>
                                             <th className="pb-3 pr-4 font-medium">Valor</th>
                                             <th className="pb-3 pr-4 font-medium">Estado</th>
@@ -658,7 +658,7 @@ export default function OperationsIndex({ incidents, items, movements, templates
                                                 </td>
                                                 <td className="py-3 pr-4">
                                                     <Badge variant={item.low_stock ? 'warning' : 'success'}>
-                                                        {item.low_stock ? 'Bajo minimo' : 'Disponible'}
+                                                        {item.low_stock ? 'Bajo mínimo' : 'Disponible'}
                                                     </Badge>
                                                 </td>
                                                 {can.manage_inventory && (
@@ -712,7 +712,7 @@ export default function OperationsIndex({ incidents, items, movements, templates
                         )}
                     </Panel>
 
-                    <Panel title="Ultimos movimientos" description="Compras, consumos, perdidas y ajustes.">
+                    <Panel title="Últimos movimientos" description="Compras, consumos, perdidas y ajustes.">
                         {movements.length === 0 ? (
                             <p className="text-sm text-muted-foreground">Sin movimientos registrados.</p>
                         ) : (
@@ -841,7 +841,7 @@ export default function OperationsIndex({ incidents, items, movements, templates
 
                     <Panel title="Ejecuciones de hoy" description="Marca las tareas y cierra la rutina.">
                         {runs.length === 0 ? (
-                            <p className="text-sm text-muted-foreground">Todavia no hay checklists iniciados hoy.</p>
+                            <p className="text-sm text-muted-foreground">Todavía no hay checklists iniciados hoy.</p>
                         ) : (
                             <div className="space-y-4">
                                 {runs.map((run) => (
@@ -916,7 +916,7 @@ export default function OperationsIndex({ incidents, items, movements, templates
                     <form onSubmit={submitIncident} className="space-y-4">
                         <div className="grid gap-4 sm:grid-cols-2">
                             <div className="space-y-2">
-                                <Label htmlFor="incident-title">Titulo</Label>
+                                <Label htmlFor="incident-title">Título</Label>
                                 <Input
                                     id="incident-title"
                                     value={incidentForm.data.title}
@@ -926,7 +926,7 @@ export default function OperationsIndex({ incidents, items, movements, templates
                                 <ErrorText>{incidentForm.errors.title}</ErrorText>
                             </div>
                             <div className="space-y-2">
-                                <Label htmlFor="incident-location">Ubicacion</Label>
+                                <Label htmlFor="incident-location">Ubicación</Label>
                                 <Input
                                     id="incident-location"
                                     value={incidentForm.data.location}
@@ -968,12 +968,12 @@ export default function OperationsIndex({ incidents, items, movements, templates
                             </div>
                         </div>
                         <div className="space-y-2">
-                            <Label htmlFor="incident-description">Descripcion</Label>
+                            <Label htmlFor="incident-description">Descripción</Label>
                             <Textarea
                                 id="incident-description"
                                 value={incidentForm.data.description}
                                 onChange={(event) => incidentForm.setData('description', event.target.value)}
-                                placeholder="Detalla lo ocurrido para facilitar la reparacion"
+                                placeholder="Detalla lo ocurrido para facilitar la reparación"
                             />
                             <ErrorText>{incidentForm.errors.description}</ErrorText>
                         </div>
@@ -1050,7 +1050,7 @@ export default function OperationsIndex({ incidents, items, movements, templates
                                 </div>
                             </div>
                             <div className="space-y-2">
-                                <Label htmlFor="edit-resolution">Resolucion</Label>
+                                <Label htmlFor="edit-resolution">Resolución</Label>
                                 <Textarea
                                     id="edit-resolution"
                                     value={incidentEditForm.data.resolution}
@@ -1077,7 +1077,7 @@ export default function OperationsIndex({ incidents, items, movements, templates
                     <DialogHeader>
                         <DialogTitle>{editingItem ? `Editar ${editingItem.name}` : 'Nuevo articulo'}</DialogTitle>
                         <DialogDescription>
-                            Define los datos del articulo, su stock minimo y su coste unitario.
+                            Define los datos del articulo, su stock mínimo y su coste unitario.
                         </DialogDescription>
                     </DialogHeader>
                     <form onSubmit={submitItem} className="space-y-4">
@@ -1103,7 +1103,7 @@ export default function OperationsIndex({ incidents, items, movements, templates
                                 <ErrorText>{itemForm.errors.sku}</ErrorText>
                             </div>
                             <div className="space-y-2">
-                                <Label htmlFor="item-category">Categoria</Label>
+                                <Label htmlFor="item-category">Categoría</Label>
                                 <Input
                                     id="item-category"
                                     value={itemForm.data.category}
@@ -1136,7 +1136,7 @@ export default function OperationsIndex({ incidents, items, movements, templates
                                 </div>
                             )}
                             <div className="space-y-2">
-                                <Label htmlFor="item-min">Stock minimo</Label>
+                                <Label htmlFor="item-min">Stock mínimo</Label>
                                 <Input
                                     id="item-min"
                                     type="number"
@@ -1327,7 +1327,7 @@ export default function OperationsIndex({ incidents, items, movements, templates
                             </div>
                         </div>
                         <div className="space-y-2">
-                            <Label htmlFor="checklist-description">Descripcion</Label>
+                            <Label htmlFor="checklist-description">Descripción</Label>
                             <Input
                                 id="checklist-description"
                                 value={checklistForm.data.description}

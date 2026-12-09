@@ -138,7 +138,7 @@ class StoreMemberRequest extends FormRequest
                         if ($overlap) {
                             $validator->errors()->add(
                                 'companion_member_ids',
-                                "{$companion->fullName()} ya tiene una membresia vigente en esa fecha.",
+                                "{$companion->fullName()} ya tiene una membresía vigente en esa fecha.",
                             );
                         }
                     }

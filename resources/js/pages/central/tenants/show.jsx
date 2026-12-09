@@ -158,7 +158,7 @@ export default function TenantShow({ tenant, modules, statuses }) {
                             Modulos habilitados
                         </p>
                         <p className="mt-0.5 text-xs text-muted-foreground">
-                            Los modulos activos definen el menu del cliente.
+                            Los modulos activos definen el menú del cliente.
                         </p>
                     </div>
                     <div className="p-4">
@@ -228,10 +228,10 @@ export default function TenantShow({ tenant, modules, statuses }) {
                 <div className="border-b px-4 py-3">
                     <p className="flex items-center gap-2 text-sm font-semibold">
                         <ScrollText className="size-4 text-primary" />
-                        Auditoria del cliente
+                        Auditoría del cliente
                     </p>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                        Ultimas acciones registradas sobre este tenant.
+                        Últimas acciones registradas sobre este tenant.
                     </p>
                 </div>
                 <div className="p-4">

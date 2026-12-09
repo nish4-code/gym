@@ -53,7 +53,7 @@ function AnnouncementForm({ form, audiences, onSubmit, onCancel, submitLabel, pu
         <form onSubmit={onSubmit} className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                    <Label htmlFor="announcement-title">Titulo</Label>
+                    <Label htmlFor="announcement-title">Título</Label>
                     <Input
                         id="announcement-title"
                         value={form.data.title}
@@ -213,7 +213,7 @@ export default function AnnouncementsIndex({ announcements, stats, audiences, ca
 
             <PageHeader
                 icon={Megaphone}
-                eyebrow="Comunicacion interna"
+                eyebrow="Comunicación interna"
                 title="Avisos del gimnasio"
                 description="Publica comunicados para el personal y los socios, fija los importantes y archiva los obsoletos."
                 actions={
@@ -271,11 +271,11 @@ export default function AnnouncementsIndex({ announcements, stats, audiences, ca
                         <div className="p-4">
                             <EmptyState
                                 icon={Megaphone}
-                                title="Todavia no hay avisos"
+                                title="Todavía no hay avisos"
                                 description={
                                     can_manage
                                         ? 'Publica el primer comunicado para el equipo.'
-                                        : 'Cuando el equipo publique avisos apareceran aqui.'
+                                        : 'Cuando el equipo publique avisos apareceran aquí.'
                                 }
                                 action={
                                     can_manage && (
@@ -416,7 +416,7 @@ export default function AnnouncementsIndex({ announcements, stats, audiences, ca
                             <li>Fija solo los avisos que deban permanecer visibles.</li>
                             <li>Archiva los comunicados obsoletos para mantener el tablon limpio.</li>
                             <li>Define una caducidad cuando el aviso tenga una fecha limite.</li>
-                            <li>Las publicaciones y archivos quedan registrados en auditoria.</li>
+                            <li>Las publicaciones y archivos quedan registrados en auditoría.</li>
                         </ul>
                     </div>
                 </div>

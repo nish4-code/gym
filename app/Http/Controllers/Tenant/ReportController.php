@@ -91,7 +91,7 @@ class ReportController extends Controller
                 'Documento',
                 'Recibo',
                 'Concepto',
-                'Metodo',
+                'Método',
                 'Importe',
             ]);
 

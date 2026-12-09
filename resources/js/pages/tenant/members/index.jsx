@@ -1,5 +1,6 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
+import { useDebouncedSearch } from '@/hooks/use-debounce';
 import {
     AlertTriangle,
     ArrowLeft,
@@ -49,7 +50,7 @@ const genderOptions = [
 
 const wizardSteps = [
     { id: 1, label: 'Datos basicos', icon: IdCard },
-    { id: 2, label: 'Membresia', icon: CalendarClock },
+    { id: 2, label: 'Membresía', icon: CalendarClock },
     { id: 3, label: 'Adicionales', icon: Phone },
 ];
 
@@ -169,7 +170,7 @@ function formatAttendance(member) {
         return 'Ayer';
     }
 
-    return `Hace ${member.days_since_attendance} dias`;
+    return `Hace ${member.days_since_attendance} días`;
 }
 
 function buildWhatsappUrl(member) {
@@ -186,9 +187,9 @@ function buildWhatsappUrl(member) {
     if (member.is_expiring_soon && member.current_membership) {
         text = `Hola ${member.first_name}, te recordamos que tu plan ${member.current_membership.plan_name} vence el ${formatDate(member.current_membership.ends_on)}. Avísanos si deseas renovarlo a tiempo.`;
     } else if (!member.current_membership) {
-        text = `Hola ${member.first_name}, notamos que tu membresia no esta vigente. Tenemos planes disponibles para que retomes tus entrenamientos cuando gustes.`;
+        text = `Hola ${member.first_name}, notamos que tu membresía no está vigente. Tenemos planes disponibles para que retomes tus entrenamientos cuando gustes.`;
     } else if (member.is_absent_3_days) {
-        text = `Hola ${member.first_name}, hace varios dias que no te vemos entrenar. Te esperamos en el gimnasio para retomar tu rutina.`;
+        text = `Hola ${member.first_name}, hace varios días que no te vemos entrenar. Te esperamos en el gimnasio para retomar tu rutina.`;
     }
 
     return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
@@ -274,9 +275,11 @@ export default function MembersIndex({
                 status: next.status ?? status,
                 segment: next.segment ?? segment,
             },
-            { preserveState: true, replace: true },
+            { preserveState: true, preserveScroll: true, replace: true },
         );
     };
+
+    useDebouncedSearch(search, filters.search, (value) => applyFilters({ search: value }));
 
     const openCreate = () => {
         form.reset();
@@ -298,7 +301,7 @@ export default function MembersIndex({
         }
 
         if (!form.data.document_number.trim()) {
-            missing.document_number = 'Ingresa el numero de documento.';
+            missing.document_number = 'Ingresa el número de documento.';
         }
 
         if (Object.keys(missing).length > 0) {
@@ -377,9 +380,9 @@ export default function MembersIndex({
 
             <PageHeader
                 icon={Users}
-                eyebrow="Clientes y membresias"
+                eyebrow="Clientes y membresías"
                 title="Clientes del gimnasio"
-                description="Personas inscritas que entrenan en el gimnasio: registro, contacto, membresia activa y renovaciones."
+                description="Personas inscritas que entrenan en el gimnasio: registro, contacto, membresía activa y renovaciones."
                 actions={
                     <>
                         <Button variant="outline" asChild>
@@ -424,16 +427,16 @@ export default function MembersIndex({
                     },
                     {
                         icon: AlertTriangle,
-                        label: '3+ dias sin asistir',
+                        label: '3+ días sin asistir',
                         value: retention?.absent_3_days ?? 0,
-                        detail: 'Con plan vigente, gestionar retencion',
+                        detail: 'Con plan vigente, gestionar retención',
                         tone: (retention?.absent_3_days ?? 0) > 0 ? 'warning' : 'success',
                     },
                     {
                         icon: Clock,
                         label: 'Proximos a vencer',
                         value: retention?.expiring_soon ?? 0,
-                        detail: 'Vencen en los proximos 7 dias',
+                        detail: 'Vencen en los proximos 7 días',
                         tone: (retention?.expiring_soon ?? 0) > 0 ? 'warning' : 'success',
                     },
                     {
@@ -451,7 +454,7 @@ export default function MembersIndex({
                     { value: '', label: 'Todos', count: usage.total, icon: Users },
                     {
                         value: 'absent_3_days',
-                        label: '3+ dias sin asistir',
+                        label: '3+ días sin asistir',
                         count: retention?.absent_3_days ?? 0,
                         icon: AlertTriangle,
                     },
@@ -538,9 +541,6 @@ export default function MembersIndex({
                         </option>
                     ))}
                 </Select>
-                <Button type="button" variant="outline" onClick={() => applyFilters()}>
-                    Filtrar
-                </Button>
             </div>
 
             <div className="mt-4 overflow-hidden rounded-xl border bg-card">
@@ -551,7 +551,7 @@ export default function MembersIndex({
                             {members.total} {members.total === 1 ? 'cliente registrado' : 'clientes registrados'}.
                         </p>
                     </div>
-                    <Badge variant="outline">{members.per_page} por pagina</Badge>
+                    <Badge variant="outline">{members.per_page} por página</Badge>
                 </div>
 
                 {members.data.length === 0 ? (
@@ -559,7 +559,7 @@ export default function MembersIndex({
                         <div className="rounded-lg border border-dashed p-10 text-center">
                             <p className="text-sm font-medium">No hay clientes que coincidan con el filtro.</p>
                             <p className="mt-1 text-sm text-muted-foreground">
-                                Registra un nuevo cliente o ajusta los filtros de busqueda.
+                                Registra un nuevo cliente o ajusta los filtros de búsqueda.
                             </p>
                         </div>
                     </div>
@@ -572,7 +572,7 @@ export default function MembersIndex({
                                     <th className="pb-3 pr-4 font-medium">Documento</th>
                                     <th className="pb-3 pr-4 font-medium">Estado</th>
                                     <th className="pb-3 pr-4 font-medium">Vigencia del plan</th>
-                                    <th className="pb-3 pr-4 font-medium">Ultima asistencia</th>
+                                    <th className="pb-3 pr-4 font-medium">Última asistencia</th>
                                     <th className="pb-3 text-right font-medium">Acciones</th>
                                 </tr>
                             </thead>
@@ -620,7 +620,7 @@ export default function MembersIndex({
                                                     {formatAttendance(member)}
                                                 </span>
                                                 {member.is_absent_3_days && (
-                                                    <Badge variant="warning">Retencion</Badge>
+                                                    <Badge variant="warning">Retención</Badge>
                                                 )}
                                             </div>
                                             <p className="text-xs text-muted-foreground">
@@ -676,7 +676,7 @@ export default function MembersIndex({
                     <div className="flex items-center gap-2">
                         <CalendarClock className="size-4 text-primary" />
                         <span>
-                            El plan actual permite {usage.limit} clientes. Amplia el plan para registrar mas clientes.
+                            El plan actual permite {usage.limit} clientes. Amplia el plan para registrar más clientes.
                         </span>
                     </div>
                     <Button variant="outline" size="sm" asChild>
@@ -747,7 +747,7 @@ export default function MembersIndex({
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="document_number">Numero de documento *</Label>
+                                    <Label htmlFor="document_number">Número de documento *</Label>
                                     <Input
                                         id="document_number"
                                         value={form.data.document_number}
@@ -758,7 +758,7 @@ export default function MembersIndex({
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="phone">Telefono</Label>
+                                    <Label htmlFor="phone">Teléfono</Label>
                                     <Input
                                         id="phone"
                                         value={form.data.phone}
@@ -785,20 +785,20 @@ export default function MembersIndex({
                         {step === 2 && (
                             <div className="grid gap-4 sm:grid-cols-2">
                                 <div className="space-y-1.5 sm:col-span-2">
-                                    <Label htmlFor="membership_plan_id">Plan de membresia (opcional)</Label>
+                                    <Label htmlFor="membership_plan_id">Plan de membresía (opcional)</Label>
                                     <Select
                                         id="membership_plan_id"
                                         value={form.data.membership_plan_id}
                                         onChange={(event) => handlePlanChange(event.target.value)}
                                     >
-                                        <option value="">Sin membresia inicial</option>
+                                        <option value="">Sin membresía inicial</option>
                                         {(plans ?? []).map((plan) => (
                                             <option key={plan.id} value={plan.id}>
                                                 {plan.name}
                                                 {(plan.included_members ?? 1) > 1
                                                     ? ` (Promo ${plan.included_members}x1)`
                                                     : ''}{' '}
-                                                - {formatCurrency(plan.price_cents)} / {plan.duration_days} dias
+                                                - {formatCurrency(plan.price_cents)} / {plan.duration_days} días
                                             </option>
                                         ))}
                                     </Select>
@@ -810,7 +810,7 @@ export default function MembersIndex({
                                         <div className="flex flex-wrap items-center justify-between gap-2">
                                             <div>
                                                 <p className="text-xs font-semibold">
-                                                    Promocion {selectedPlan.included_members}x1 · Acompañante incluido
+                                                    Promoción {selectedPlan.included_members}x1 · Acompañante incluido
                                                 </p>
                                                 <p className="text-[11px] text-muted-foreground">
                                                     Un solo pago de {formatCurrency(selectedPlan.price_cents)} cubre a
@@ -818,7 +818,7 @@ export default function MembersIndex({
                                                 </p>
                                             </div>
                                             <Badge variant="outline" className="border-primary/40 text-primary">
-                                                Pago unico
+                                                Pago único
                                             </Badge>
                                         </div>
 
@@ -890,7 +890,7 @@ export default function MembersIndex({
                                                             }
                                                         />
                                                         <Input
-                                                            placeholder="Telefono"
+                                                            placeholder="Teléfono"
                                                             value={slot.phone}
                                                             onChange={(event) =>
                                                                 updateCompanionSlot(slotIndex, {
@@ -933,7 +933,7 @@ export default function MembersIndex({
 
                                 {selectedPlan && (
                                     <div className="space-y-1.5 sm:col-span-2">
-                                        <Label htmlFor="starts_on">Inicio de membresia</Label>
+                                        <Label htmlFor="starts_on">Inicio de membresía</Label>
                                         <Input
                                             id="starts_on"
                                             type="date"
@@ -1007,7 +1007,7 @@ export default function MembersIndex({
                                 </div>
 
                                 <div className="space-y-1.5 sm:col-span-2">
-                                    <Label htmlFor="address">Direccion</Label>
+                                    <Label htmlFor="address">Dirección</Label>
                                     <Input
                                         id="address"
                                         value={form.data.address}
@@ -1029,7 +1029,7 @@ export default function MembersIndex({
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="emergency_contact_phone">Telefono de emergencia</Label>
+                                    <Label htmlFor="emergency_contact_phone">Teléfono de emergencia</Label>
                                     <Input
                                         id="emergency_contact_phone"
                                         value={form.data.emergency_contact_phone}
@@ -1080,7 +1080,7 @@ export default function MembersIndex({
                                 {step === 2 && (
                                     <>
                                         <Button type="button" variant="outline" onClick={() => goToStep(3)}>
-                                            Mas datos
+                                            Más datos
                                             <ArrowRight className="size-4" />
                                         </Button>
                                         <Button type="submit" disabled={form.processing}>

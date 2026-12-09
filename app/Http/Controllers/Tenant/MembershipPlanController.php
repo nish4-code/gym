@@ -61,7 +61,7 @@ class MembershipPlanController extends Controller
             'duration_days' => $plan->duration_days,
         ], TenantContext::get());
 
-        return redirect('/app/membership-plans')->with('success', 'Plan de membresia creado.');
+        return redirect('/app/membership-plans')->with('success', 'Plan de membresía creado.');
     }
 
     public function edit(Request $request, MembershipPlan $plan): Response
@@ -93,7 +93,7 @@ class MembershipPlanController extends Controller
             'is_active' => $plan->is_active,
         ], TenantContext::get());
 
-        return redirect('/app/membership-plans')->with('success', 'Plan de membresia actualizado.');
+        return redirect('/app/membership-plans')->with('success', 'Plan de membresía actualizado.');
     }
 
     public function destroy(MembershipPlan $plan): RedirectResponse
@@ -101,7 +101,7 @@ class MembershipPlanController extends Controller
         $this->authorize('delete', $plan);
 
         if ($plan->memberships()->exists()) {
-            return back()->with('error', 'No puedes eliminar un plan con membresias asociadas.');
+            return back()->with('error', 'No puedes eliminar un plan con membresías asociadas.');
         }
 
         $metadata = ['name' => $plan->name];
@@ -110,6 +110,6 @@ class MembershipPlanController extends Controller
 
         AuditLogger::log('membership_plan.removed', $plan, $metadata, TenantContext::get());
 
-        return redirect('/app/membership-plans')->with('success', 'Plan de membresia eliminado.');
+        return redirect('/app/membership-plans')->with('success', 'Plan de membresía eliminado.');
     }
 }

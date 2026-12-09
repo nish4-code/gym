@@ -33,7 +33,7 @@ class AuthenticatedSessionController extends Controller
 
         if (! $tenant || ! $tenant->isActive()) {
             throw ValidationException::withMessages([
-                'email' => 'El sistema del gimnasio no esta activo.',
+                'email' => 'El sistema del gimnasio no está activo.',
             ]);
         }
 

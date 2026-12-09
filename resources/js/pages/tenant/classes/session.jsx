@@ -136,7 +136,7 @@ export default function ClassSessionShow({
 
             <PageHeader
                 icon={CalendarCheck}
-                eyebrow="Sesion programada"
+                eyebrow="Sesión programada"
                 title={session.gym_class.name}
                 description={`${formatDate(session.date)} de ${formatTime(session.starts_at)} a ${formatTime(session.ends_at)} - ${session.trainer?.name ?? 'Sin entrenador'} - ${session.room || 'Sin sala'}`}
                 meta={<ClassSessionStatusBadge status={session.status} label={session.status_label} />}
@@ -151,7 +151,7 @@ export default function ClassSessionShow({
                         {can_manage_classes && (
                             <Button variant="outline" onClick={() => setEditOpen(true)}>
                                 <Pencil className="size-4" />
-                                Editar sesion
+                                Editar sesión
                             </Button>
                         )}
                         {can_manage_classes &&
@@ -159,7 +159,7 @@ export default function ClassSessionShow({
                             (confirmCancel ? (
                                 <>
                                     <Button variant="destructive" onClick={cancelSession}>
-                                        Confirmar cancelacion
+                                        Confirmar cancelación
                                     </Button>
                                     <Button variant="ghost" onClick={() => setConfirmCancel(false)}>
                                         Volver
@@ -168,7 +168,7 @@ export default function ClassSessionShow({
                             ) : (
                                 <Button variant="outline" onClick={() => setConfirmCancel(true)}>
                                     <XCircle className="size-4" />
-                                    Cancelar sesion
+                                    Cancelar sesión
                                 </Button>
                             ))}
                     </>
@@ -200,7 +200,7 @@ export default function ClassSessionShow({
                     },
                     {
                         icon: CalendarCheck,
-                        label: 'Ocupacion',
+                        label: 'Ocupación',
                         value: `${session.occupancy_percent}%`,
                         detail: 'Reservas sobre el aforo',
                     },
@@ -228,11 +228,11 @@ export default function ClassSessionShow({
                         <div className="p-4">
                             <EmptyState
                                 icon={Users}
-                                title="Todavia no hay reservas"
+                                title="Todavía no hay reservas"
                                 description={
                                     can_book
                                         ? 'Reserva el primer socio con el boton de la cabecera.'
-                                        : 'Las reservas apareceran aqui cuando se registren.'
+                                        : 'Las reservas apareceran aquí cuando se registren.'
                                 }
                             />
                         </div>
@@ -332,7 +332,7 @@ export default function ClassSessionShow({
                         <div className="border-b px-4 py-3">
                             <p className="flex items-center gap-2 text-sm font-semibold">
                                 <CalendarCheck className="size-4 text-primary" />
-                                Datos de la sesion
+                                Datos de la sesión
                             </p>
                             <p className="mt-0.5 text-xs text-muted-foreground">Detalles y observaciones.</p>
                         </div>
@@ -342,7 +342,7 @@ export default function ClassSessionShow({
                                 <span className="font-medium">{session.gym_class.name}</span>
                             </div>
                             <div className="flex items-center justify-between gap-3">
-                                <span className="text-muted-foreground">Duracion</span>
+                                <span className="text-muted-foreground">Duración</span>
                                 <span className="font-medium">{session.gym_class.duration_minutes} min</span>
                             </div>
                             <div className="flex items-center justify-between gap-3">
@@ -380,13 +380,13 @@ export default function ClassSessionShow({
                         <DialogTitle>Nueva reserva</DialogTitle>
                         <DialogDescription>
                             {session.is_full
-                                ? 'La sesion esta completa. Amplia el aforo o libera una plaza.'
-                                : 'Solo socios activos con membresia vigente.'}
+                                ? 'La sesión está completa. Amplía el aforo o libera una plaza.'
+                                : 'Solo socios activos con membresía vigente.'}
                         </DialogDescription>
                     </DialogHeader>
                     {members.length === 0 ? (
                         <p className="text-sm text-muted-foreground">
-                            No hay socios activos con membresia vigente.
+                            No hay socios activos con membresía vigente.
                         </p>
                     ) : (
                         <form onSubmit={submitBooking} className="space-y-4">
@@ -438,7 +438,7 @@ export default function ClassSessionShow({
             <Dialog open={editOpen} onOpenChange={setEditOpen}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Editar sesion</DialogTitle>
+                        <DialogTitle>Editar sesión</DialogTitle>
                         <DialogDescription>Ajusta entrenador, sala, aforo o estado.</DialogDescription>
                     </DialogHeader>
                     <form onSubmit={submitSession} className="space-y-4">

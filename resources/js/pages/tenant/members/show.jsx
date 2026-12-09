@@ -67,7 +67,7 @@ const dayStatusMeta = {
         cell: 'border-amber-500/40 bg-amber-500/15 text-amber-700 hover:bg-amber-500/25 dark:text-amber-300',
     },
     upcoming: {
-        label: 'Proximo',
+        label: 'Próximo',
         badge: 'outline',
         cell: 'border-border bg-background text-muted-foreground hover:bg-accent',
     },
@@ -118,7 +118,7 @@ function AttendanceCalendarCard({ memberId, calendar }) {
                         Calendario de asistencia
                     </p>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                        Revisa que dias asistio y cuales falto teniendo plan vigente. Haz clic en cualquier dia para ver
+                        Revisa que días asistio y cuales falto teniendo plan vigente. Haz clic en cualquier día para ver
                         el detalle.
                     </p>
                 </div>
@@ -166,7 +166,7 @@ function AttendanceCalendarCard({ memberId, calendar }) {
                         <p className="mt-0.5 text-lg font-semibold text-emerald-700 dark:text-emerald-300">
                             {calendar.stats.attended_days}{' '}
                             <span className="text-xs font-normal">
-                                {calendar.stats.attended_days === 1 ? 'dia' : 'dias'}
+                                {calendar.stats.attended_days === 1 ? 'día' : 'días'}
                             </span>
                         </p>
                     </div>
@@ -175,7 +175,7 @@ function AttendanceCalendarCard({ memberId, calendar }) {
                         <p className="mt-0.5 text-lg font-semibold text-rose-700 dark:text-rose-300">
                             {calendar.stats.missed_days}{' '}
                             <span className="text-xs font-normal">
-                                {calendar.stats.missed_days === 1 ? 'dia' : 'dias'}
+                                {calendar.stats.missed_days === 1 ? 'día' : 'días'}
                             </span>
                         </p>
                     </div>
@@ -284,9 +284,9 @@ function AttendanceCalendarCard({ memberId, calendar }) {
                         ) : (
                             <p className="mt-1.5 text-xs text-muted-foreground">
                                 {selectedDay.status === 'missed'
-                                    ? 'No registro asistencia este dia pese a tener membresia vigente.'
+                                    ? 'No registro asistencia este día pese a tener membresía vigente.'
                                     : selectedDay.status === 'no_plan'
-                                      ? 'El cliente no tenia membresia vigente en esta fecha.'
+                                      ? 'El cliente no tenía membresía vigente en esta fecha.'
                                       : 'Sin registros de asistencia en esta fecha.'}
                             </p>
                         )}
@@ -402,7 +402,7 @@ export default function MemberShow({
             {
                 membership_plan_id: previousPlan.id,
                 starts_on: default_starts_on,
-                notes: 'Renovacion rapida del plan anterior',
+                notes: 'Renovación rápida del plan anterior',
             },
             { preserveScroll: true },
         );
@@ -495,7 +495,7 @@ export default function MemberShow({
                         {can_manage_memberships && plans.length > 0 && (
                             <Button onClick={() => openRenewModal()}>
                                 <RefreshCw className="size-4" />
-                                {current_membership || last_membership ? 'Renovar suscripcion' : 'Asignar plan'}
+                                {current_membership || last_membership ? 'Renovar suscripción' : 'Asignar plan'}
                             </Button>
                         )}
                         {can_delete &&
@@ -530,7 +530,7 @@ export default function MemberShow({
                     {
                         icon: CreditCard,
                         label: 'Plan actual',
-                        value: current_membership?.plan_name ?? 'Sin membresia',
+                        value: current_membership?.plan_name ?? 'Sin membresía',
                         detail: current_membership
                             ? formatCurrency(current_membership.price_cents)
                             : 'Asigna un plan',
@@ -546,9 +546,9 @@ export default function MemberShow({
                     },
                     {
                         icon: CalendarDays,
-                        label: 'Dias restantes',
+                        label: 'Días restantes',
                         value: current_membership ? current_membership.days_left : 0,
-                        detail: current_membership ? 'Hasta el vencimiento' : 'Sin membresia vigente',
+                        detail: current_membership ? 'Hasta el vencimiento' : 'Sin membresía vigente',
                         tone: 'success',
                     },
                 ]}
@@ -561,10 +561,10 @@ export default function MemberShow({
                             <div>
                                 <p className="flex items-center gap-2 text-sm font-semibold">
                                     <CreditCard className="size-4 text-primary" />
-                                    Membresia actual
+                                    Membresía actual
                                 </p>
                                 <p className="mt-0.5 text-xs text-muted-foreground">
-                                    Periodo vigente o ultima membresia registrada.
+                                    Periodo vigente o última membresía registrada.
                                 </p>
                             </div>
                             {current_membership && (
@@ -603,7 +603,7 @@ export default function MemberShow({
                                             <div className="flex items-center gap-2">
                                                 <Users className="size-4 text-primary" />
                                                 <span>
-                                                    Incluido en promocion pagada por{' '}
+                                                    Incluido en promoción pagada por{' '}
                                                     <Link
                                                         href={`/app/members/${current_membership.covered_by.id}`}
                                                         className="font-semibold text-primary hover:underline"
@@ -621,7 +621,7 @@ export default function MemberShow({
                                         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/25 bg-primary/5 px-3.5 py-2.5 text-xs">
                                             <div className="flex flex-wrap items-center gap-1.5">
                                                 <Users className="size-4 text-primary" />
-                                                <span>Promocion compartida con:</span>
+                                                <span>Promoción compartida con:</span>
                                                 {current_membership.companions.map((companion, index) => (
                                                     <span key={companion.id}>
                                                         {index > 0 && ', '}
@@ -637,7 +637,7 @@ export default function MemberShow({
                                                     (al pagar el recibo quedan cubiertos ambos).
                                                 </span>
                                             </div>
-                                            <Badge variant="outline">Pago unico</Badge>
+                                            <Badge variant="outline">Pago único</Badge>
                                         </div>
                                     )}
 
@@ -645,11 +645,11 @@ export default function MemberShow({
                                         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/35 bg-amber-500/10 p-3.5">
                                             <div>
                                                 <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
-                                                    Suscripcion proxima a vencer
+                                                    Suscripción proxima a vencer
                                                 </p>
                                                 <p className="text-xs text-muted-foreground">
                                                     Puedes renovar desde el {formatDate(default_starts_on)} sin perder
-                                                    dias vigentes.
+                                                    días vigentes.
                                                 </p>
                                             </div>
                                             <div className="flex flex-wrap items-center gap-2">
@@ -670,7 +670,7 @@ export default function MemberShow({
                                         (cancelConfirm ? (
                                             <div className="flex flex-wrap items-center gap-2">
                                                 <Button variant="destructive" size="sm" onClick={cancelMembership}>
-                                                    Confirmar cancelacion
+                                                    Confirmar cancelación
                                                 </Button>
                                                 <Button
                                                     variant="ghost"
@@ -683,7 +683,7 @@ export default function MemberShow({
                                         ) : (
                                             <Button variant="outline" size="sm" onClick={() => setCancelConfirm(true)}>
                                                 <Trash2 className="size-3.5" />
-                                                Cancelar membresia
+                                                Cancelar membresía
                                             </Button>
                                         ))}
                                 </div>
@@ -692,7 +692,7 @@ export default function MemberShow({
                                     <div className="flex flex-wrap items-start justify-between gap-3">
                                         <div>
                                             <p className="text-sm font-semibold text-rose-700 dark:text-rose-300">
-                                                Suscripcion vencida
+                                                Suscripción vencida
                                             </p>
                                             <p className="mt-0.5 text-xs text-muted-foreground">
                                                 Plan anterior: <strong className="text-foreground">{last_membership.plan_name}</strong> ·
@@ -720,11 +720,11 @@ export default function MemberShow({
                             ) : (
                                 <EmptyState
                                     icon={CreditCard}
-                                    title="El cliente no tiene una membresia vigente"
+                                    title="El cliente no tiene una membresía vigente"
                                     description={
                                         can_manage_memberships && plans.length > 0
                                             ? 'Asigna un plan desde el boton superior para activar su acceso.'
-                                            : 'Cuando se asigne una membresia aparecera aqui.'
+                                            : 'Cuando se asigne una membresía aparecera aquí.'
                                     }
                                 />
                             )}
@@ -738,10 +738,10 @@ export default function MemberShow({
                             <div>
                                 <p className="flex items-center gap-2 text-sm font-semibold">
                                     <History className="size-4 text-primary" />
-                                    Historial de membresias
+                                    Historial de membresías
                                 </p>
                                 <p className="mt-0.5 text-xs text-muted-foreground">
-                                    Todas las membresias registradas para este cliente.
+                                    Todas las membresías registradas para este cliente.
                                 </p>
                             </div>
                             <span className="text-xs text-muted-foreground">{history.length} registros</span>
@@ -751,8 +751,8 @@ export default function MemberShow({
                             <div className="p-4">
                                 <EmptyState
                                     icon={History}
-                                    title="Todavia no hay membresias registradas"
-                                    description="Las membresias asignadas se listaran en este historial."
+                                    title="Todavía no hay membresías registradas"
+                                    description="Las membresías asignadas se listaran en este historial."
                                 />
                             </div>
                         ) : (
@@ -800,13 +800,13 @@ export default function MemberShow({
                         <div className="border-b px-4 py-3">
                             <p className="text-sm font-semibold">Contacto</p>
                             <p className="mt-0.5 text-xs text-muted-foreground">
-                                Datos para avisos y comunicacion.
+                                Datos para avisos y comunicación.
                             </p>
                         </div>
                         <div className="space-y-4 p-4">
                             <DataRow icon={Mail} label="Correo" value={member.email} />
-                            <DataRow icon={Phone} label="Telefono" value={member.phone} />
-                            <DataRow icon={MapPin} label="Direccion" value={member.address} />
+                            <DataRow icon={Phone} label="Teléfono" value={member.phone} />
+                            <DataRow icon={MapPin} label="Dirección" value={member.address} />
                             <DataRow
                                 icon={CalendarDays}
                                 label="Nacimiento"
@@ -828,7 +828,7 @@ export default function MemberShow({
                             />
                             <DataRow
                                 icon={Phone}
-                                label="Telefono"
+                                label="Teléfono"
                                 value={member.emergency_contact_phone}
                             />
                         </div>
@@ -861,11 +861,11 @@ export default function MemberShow({
                 <DialogContent className="sm:max-w-3xl">
                     <DialogHeader>
                         <DialogTitle>
-                            {current_membership || last_membership ? 'Renovar suscripcion' : 'Asignar plan'}
+                            {current_membership || last_membership ? 'Renovar suscripción' : 'Asignar plan'}
                         </DialogTitle>
                         <DialogDescription>
                             Elige un plan. En promociones 2x1 puedes elegir un cliente existente o registrar al
-                            acompañante aqui mismo con un unico pago.
+                            acompañante aquí mismo con un único pago.
                         </DialogDescription>
                     </DialogHeader>
                     {plans.length === 0 ? (
@@ -873,7 +873,7 @@ export default function MemberShow({
                             No hay planes activos.{' '}
                             {can_manage_plans && (
                                 <Link href="/app/membership-plans" className="font-medium text-primary">
-                                    Crea un plan de membresia
+                                    Crea un plan de membresía
                                 </Link>
                             )}
                         </div>
@@ -938,7 +938,7 @@ export default function MemberShow({
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                         <div>
                                             <p className="text-sm font-semibold">
-                                                Promocion {selectedPlan.included_members}x1 · Acompañante incluido
+                                                Promoción {selectedPlan.included_members}x1 · Acompañante incluido
                                             </p>
                                             <p className="text-xs text-muted-foreground">
                                                 Un solo pago de {formatCurrency(selectedPlan.price_cents)} cubre a ambos
@@ -946,7 +946,7 @@ export default function MemberShow({
                                             </p>
                                         </div>
                                         <Badge variant="outline" className="border-primary/40 text-primary">
-                                            Pago unico
+                                            Pago único
                                         </Badge>
                                     </div>
 
@@ -1033,7 +1033,7 @@ export default function MemberShow({
                                                         }
                                                     />
                                                     <Input
-                                                        placeholder="Telefono"
+                                                        placeholder="Teléfono"
                                                         value={slot.phone}
                                                         onChange={(event) =>
                                                             updateCompanionSlot(slotIndex, {
@@ -1103,8 +1103,8 @@ export default function MemberShow({
                                 <Button type="submit" disabled={form.processing}>
                                     <RefreshCw className="size-4" />
                                     {current_membership || last_membership
-                                        ? 'Confirmar renovacion'
-                                        : 'Asignar membresia'}
+                                        ? 'Confirmar renovación'
+                                        : 'Asignar membresía'}
                                 </Button>
                             </DialogFooter>
                         </form>

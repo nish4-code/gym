@@ -18,12 +18,12 @@ export function PlanFields({ form, bare = false }) {
                     {form.errors.name && <p className="text-xs text-destructive">{form.errors.name}</p>}
                 </div>
                 <div className="space-y-2 sm:col-span-2">
-                    <Label htmlFor="description">Descripcion</Label>
+                    <Label htmlFor="description">Descripción</Label>
                     <Textarea
                         id="description"
                         value={form.data.description}
                         onChange={(event) => form.setData('description', event.target.value)}
-                        placeholder="Acceso completo durante 30 dias"
+                        placeholder="Acceso completo durante 30 días"
                     />
                     {form.errors.description && (
                         <p className="text-xs text-destructive">{form.errors.description}</p>
@@ -43,7 +43,7 @@ export function PlanFields({ form, bare = false }) {
                     {form.errors.price_cents && <p className="text-xs text-destructive">{form.errors.price_cents}</p>}
                 </div>
                 <div className="space-y-2">
-                    <Label htmlFor="duration_days">Duracion (dias)</Label>
+                    <Label htmlFor="duration_days">Duración (días)</Label>
                     <Input
                         id="duration_days"
                         type="number"
@@ -94,7 +94,7 @@ export function PlanFields({ form, bare = false }) {
         <Card>
             <CardHeader>
                 <CardTitle>Datos del plan</CardTitle>
-                <CardDescription>Define el precio y la duracion que tendra cada membresia.</CardDescription>
+                <CardDescription>Define el precio y la duración que tendra cada membresía.</CardDescription>
             </CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2 sm:col-span-2">
@@ -109,12 +109,12 @@ export function PlanFields({ form, bare = false }) {
                 </div>
 
                 <div className="space-y-2 sm:col-span-2">
-                    <Label htmlFor="description">Descripcion</Label>
+                    <Label htmlFor="description">Descripción</Label>
                     <Textarea
                         id="description"
                         value={form.data.description}
                         onChange={(event) => form.setData('description', event.target.value)}
-                        placeholder="Acceso completo durante 30 dias"
+                        placeholder="Acceso completo durante 30 días"
                     />
                     {form.errors.description && <p className="text-xs text-destructive">{form.errors.description}</p>}
                 </div>
@@ -134,7 +134,7 @@ export function PlanFields({ form, bare = false }) {
                 </div>
 
                 <div className="space-y-2">
-                    <Label htmlFor="duration_days">Duracion (dias)</Label>
+                    <Label htmlFor="duration_days">Duración (días)</Label>
                     <Input
                         id="duration_days"
                         type="number"

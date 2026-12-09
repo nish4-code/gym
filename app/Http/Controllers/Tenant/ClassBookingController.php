@@ -55,7 +55,7 @@ class ClassBookingController extends Controller
         $data = $request->validated();
 
         if (! $booking->isActive()) {
-            return back()->with('error', 'La reserva ya esta cancelada.');
+            return back()->with('error', 'La reserva ya está cancelada.');
         }
 
         $booking->update([
@@ -75,7 +75,7 @@ class ClassBookingController extends Controller
         $this->authorize('cancel', $booking);
 
         if (! $booking->isActive()) {
-            return back()->with('error', 'La reserva ya esta cancelada.');
+            return back()->with('error', 'La reserva ya está cancelada.');
         }
 
         $booking->update([

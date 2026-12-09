@@ -47,9 +47,9 @@ const moduleDescriptions = {
     payments: 'Cuotas, recibos, morosidad y cierre de caja.',
     classes: 'Horarios, reservas, aforo y sustituciones.',
     access: 'Control de entrada y registro de asistencias.',
-    reports: 'KPIs, retencion y reportes operativos.',
+    reports: 'KPIs, retención y reportes operativos.',
     maintenance: 'Incidencias, inventario y checklists.',
-    communication: 'Avisos internos y comunicacion del gimnasio.',
+    communication: 'Avisos internos y comunicación del gimnasio.',
 };
 
 function formatTime(value) {
@@ -153,7 +153,7 @@ export default function TenantDashboard({
                 <section className="mt-8">
                     <SectionHeader
                         title="Socios"
-                        description="Estado actual de las membresias del gimnasio."
+                        description="Estado actual de las membresías del gimnasio."
                         href="/app/members"
                         linkLabel="Ver socios"
                     />
@@ -175,15 +175,15 @@ export default function TenantDashboard({
                             },
                             {
                                 icon: Users,
-                                label: 'Con membresia',
+                                label: 'Con membresía',
                                 value: memberStats.with_membership,
-                                detail: 'Membresias vigentes',
+                                detail: 'Membresías vigentes',
                             },
                             {
                                 icon: CalendarClock,
                                 label: 'Por vencer',
                                 value: memberStats.expiring,
-                                detail: 'Proximos 7 dias',
+                                detail: 'Proximos 7 días',
                                 tone: 'warning',
                             },
                         ]}
@@ -237,7 +237,7 @@ export default function TenantDashboard({
                 <section className="mt-8">
                     <SectionHeader
                         title="Clases"
-                        description="Sesiones, reservas y ocupacion del dia."
+                        description="Sesiones, reservas y ocupación del día."
                         href="/app/classes"
                         linkLabel="Ver agenda"
                     />
@@ -259,7 +259,7 @@ export default function TenantDashboard({
                             },
                             {
                                 icon: TrendingUp,
-                                label: 'Ocupacion',
+                                label: 'Ocupación',
                                 value: `${classStats.occupancy}%`,
                                 detail: 'Reservas sobre aforo',
                                 tone: 'warning',
@@ -279,7 +279,7 @@ export default function TenantDashboard({
                 <section className="mt-8">
                     <SectionHeader
                         title="Accesos"
-                        description="Entradas validadas y denegadas en el dia."
+                        description="Entradas validadas y denegadas en el día."
                         href="/app/access"
                         linkLabel="Control de accesos"
                     />
@@ -290,7 +290,7 @@ export default function TenantDashboard({
                                 icon: UserCheck,
                                 label: 'Permitidos',
                                 value: accessStats.today_granted,
-                                detail: 'Con membresia vigente',
+                                detail: 'Con membresía vigente',
                                 tone: 'success',
                             },
                             {
@@ -308,7 +308,7 @@ export default function TenantDashboard({
                             },
                             {
                                 icon: KeyRound,
-                                label: 'Ultima entrada',
+                                label: 'Última entrada',
                                 value: formatTime(accessStats.last_entry),
                                 detail: accessStats.last_entry
                                     ? formatDateTime(accessStats.last_entry)
@@ -323,10 +323,10 @@ export default function TenantDashboard({
             {operationsStats && canViewOperations && (
                 <section className="mt-8">
                     <SectionHeader
-                        title="Operacion diaria"
+                        title="Operación diaria"
                         description="Incidencias abiertas, stock bajo y checklists pendientes."
                         href="/app/operations"
-                        linkLabel="Ir a operacion"
+                        linkLabel="Ir a operación"
                     />
                     <MetricStrip
                         className="mt-4"
@@ -341,14 +341,14 @@ export default function TenantDashboard({
                                 icon: ShieldAlert,
                                 label: 'Incidencias criticas',
                                 value: operationsStats.critical_incidents,
-                                detail: 'Requieren atencion inmediata',
+                                detail: 'Requieren atención inmediata',
                                 tone: 'danger',
                             },
                             {
                                 icon: Package,
                                 label: 'Stock bajo',
                                 value: operationsStats.low_stock,
-                                detail: 'Articulos bajo minimo',
+                                detail: 'Articulos bajo mínimo',
                                 tone: 'warning',
                             },
                             {
@@ -366,7 +366,7 @@ export default function TenantDashboard({
                 <section className="mt-8">
                     <SectionHeader
                         title="Avisos"
-                        description="Comunicacion interna del gimnasio."
+                        description="Comunicación interna del gimnasio."
                         href="/app/announcements"
                         linkLabel="Ver avisos"
                     />
@@ -395,9 +395,9 @@ export default function TenantDashboard({
                             },
                             {
                                 icon: MessageSquare,
-                                label: 'Ultimo aviso',
+                                label: 'Último aviso',
                                 value: announcementStats.latest ?? 'Sin avisos',
-                                detail: 'Comunicacion mas reciente',
+                                detail: 'Comunicación más reciente',
                             },
                         ]}
                     />
@@ -406,19 +406,8 @@ export default function TenantDashboard({
 
             <section className="mt-10">
                 <SectionHeader
-                    title="Modulos habilitados"
-                    description="Asignados por el superadministrador segun el plan contratado."
-                    actions={
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() =>
-                                toast.info('La configuracion del gimnasio llega en una fase posterior')
-                            }
-                        >
-                            Configurar
-                        </Button>
-                    }
+                    title="Módulos habilitados"
+                    description="Módulos activos según el plan contratado."
                 />
 
                 <div className="mt-4 divide-y overflow-hidden rounded-xl border bg-card">
@@ -455,7 +444,7 @@ export default function TenantDashboard({
                                     <div className="flex flex-wrap items-center gap-2">
                                         <p className="text-sm font-medium">{modules[module] ?? module}</p>
                                         <Badge variant={ready ? 'success' : 'outline'}>
-                                            {ready ? 'Disponible' : implemented ? 'Restringido' : 'Fase posterior'}
+                                            {ready ? 'Disponible' : 'Restringido'}
                                         </Badge>
                                     </div>
                                     <p className="mt-0.5 text-xs text-muted-foreground">
@@ -469,18 +458,9 @@ export default function TenantDashboard({
                                             <ArrowRight className="size-3.5" />
                                         </Link>
                                     </Button>
-                                ) : implemented ? (
+                                ) : (
                                     <Button variant="ghost" size="sm" disabled>
                                         Sin permiso
-                                    </Button>
-                                ) : (
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        onClick={() => toast.info(`${modules[module]} se habilita en una fase posterior`)}
-                                    >
-                                        Abrir
-                                        <ArrowRight className="size-3.5" />
                                     </Button>
                                 )}
                             </div>
@@ -488,21 +468,6 @@ export default function TenantDashboard({
                     })}
                 </div>
             </section>
-
-            <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-4 text-xs text-muted-foreground">
-                <span className="font-medium text-foreground">Base multitenant activa</span>
-                {[
-                    'Tenant por subdominio',
-                    'Datos filtrados por tenant_id',
-                    'Roles por tenant',
-                    'Acciones sensibles auditadas',
-                ].map((rule) => (
-                    <span key={rule} className="inline-flex items-center gap-1">
-                        <ShieldCheck className="size-3 text-emerald-600 dark:text-emerald-400" />
-                        {rule}
-                    </span>
-                ))}
-            </div>
         </TenantLayout>
     );
 }

@@ -132,7 +132,7 @@ export default function TenantCreate({ plans, modules }) {
                                 <UserRound className="size-4 text-primary" />
                                 Administrador inicial
                             </CardTitle>
-                            <CardDescription>Esta cuenta podra entrar al panel del gimnasio.</CardDescription>
+                            <CardDescription>Esta cuenta podrá entrar al panel del gimnasio.</CardDescription>
                         </CardHeader>
                         <CardContent className="grid gap-4 sm:grid-cols-2">
                             <div className="space-y-2">
@@ -163,13 +163,13 @@ export default function TenantCreate({ plans, modules }) {
                             </div>
 
                             <div className="space-y-2">
-                                <Label htmlFor="admin_password">Contrasena</Label>
+                                <Label htmlFor="admin_password">Contraseña</Label>
                                 <Input
                                     id="admin_password"
                                     type="password"
                                     value={form.data.admin_password}
                                     onChange={(event) => form.setData('admin_password', event.target.value)}
-                                    placeholder="Minimo 8 caracteres"
+                                    placeholder="Mínimo 8 caracteres"
                                 />
                                 {form.errors.admin_password && (
                                     <p className="text-xs text-destructive">{form.errors.admin_password}</p>
@@ -177,7 +177,7 @@ export default function TenantCreate({ plans, modules }) {
                             </div>
 
                             <div className="space-y-2">
-                                <Label htmlFor="admin_password_confirmation">Confirmar contrasena</Label>
+                                <Label htmlFor="admin_password_confirmation">Confirmar contraseña</Label>
                                 <Input
                                     id="admin_password_confirmation"
                                     type="password"
@@ -185,7 +185,7 @@ export default function TenantCreate({ plans, modules }) {
                                     onChange={(event) =>
                                         form.setData('admin_password_confirmation', event.target.value)
                                     }
-                                    placeholder="Repite la contrasena"
+                                    placeholder="Repite la contraseña"
                                 />
                             </div>
                         </CardContent>

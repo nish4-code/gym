@@ -7,12 +7,12 @@ import { Badge } from '@/components/ui/badge';
 export default function AuditIndex({ logs }) {
     return (
         <CentralLayout>
-            <Head title="Auditoria" />
+            <Head title="Auditoría" />
 
             <PageHeader
                 icon={ShieldCheck}
                 eyebrow="Trazabilidad"
-                title="Auditoria"
+                title="Auditoría"
                 description="Registro de las acciones sensibles del superadministrador y de los accesos a los tenants."
             />
 
@@ -21,10 +21,10 @@ export default function AuditIndex({ logs }) {
                     <div>
                         <p className="flex items-center gap-2 text-sm font-semibold">
                             <ScrollText className="size-4 text-primary" />
-                            Ultimos eventos
+                            Últimos eventos
                         </p>
                         <p className="mt-0.5 text-xs text-muted-foreground">
-                            Se muestran los 100 eventos mas recientes.
+                            Se muestran los 100 eventos más recientes.
                         </p>
                     </div>
                     <Badge variant="outline">{logs.length} eventos</Badge>
@@ -42,7 +42,7 @@ export default function AuditIndex({ logs }) {
                             <thead>
                                 <tr className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
                                     <th className="pb-3 pr-4 font-medium">Fecha</th>
-                                    <th className="pb-3 pr-4 font-medium">Accion</th>
+                                    <th className="pb-3 pr-4 font-medium">Acción</th>
                                     <th className="pb-3 pr-4 font-medium">Actor</th>
                                     <th className="pb-3 pr-4 font-medium">Cliente</th>
                                     <th className="pb-3 font-medium">Detalle</th>

@@ -14,7 +14,7 @@ enum InventoryMovementType: string
         return match ($this) {
             self::Purchase => 'Compra',
             self::Consumption => 'Consumo',
-            self::Loss => 'Perdida',
+            self::Loss => 'Pérdida',
             self::Adjustment => 'Ajuste',
         };
     }
