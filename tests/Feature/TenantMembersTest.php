@@ -453,6 +453,100 @@ class TenantMembersTest extends TestCase
                 ->has('attendance_calendar.days.0.entries', 1));
     }
 
+    public function test_two_for_one_promotion_activates_both_members_with_a_single_invoice(): void
+    {
+        $tenant = $this->tenant();
+        $reception = $this->user($tenant, 'reception');
+        $promoPlan = $this->membershipPlan($tenant, [
+            'name' => 'Plan 2x1',
+            'price_cents' => 10000,
+            'duration_days' => 30,
+            'included_members' => 2,
+        ]);
+
+        $titular = $this->member($tenant, [
+            'first_name' => 'Clinio',
+            'last_name' => 'Rayme',
+            'document_number' => '74446977',
+        ]);
+        $companion = $this->member($tenant, [
+            'first_name' => 'Laura',
+            'last_name' => 'Sanchez',
+            'document_number' => '74446978',
+            'email' => 'laura2@demo.test',
+        ]);
+
+        $this->actingAs($reception)
+            ->post("http://demo.localhost/app/members/{$titular->id}/memberships", [
+                'membership_plan_id' => $promoPlan->id,
+                'starts_on' => now()->toDateString(),
+                'companion_member_ids' => [$companion->id],
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertSame(2, Membership::withoutGlobalScopes()->where('tenant_id', $tenant->id)->count());
+
+        $titularMembership = Membership::withoutGlobalScopes()->where('member_id', $titular->id)->first();
+        $companionMembership = Membership::withoutGlobalScopes()->where('member_id', $companion->id)->first();
+
+        $this->assertSame(10000, $titularMembership->price_cents);
+        $this->assertSame(0, $companionMembership->price_cents);
+        $this->assertSame($titularMembership->id, $companionMembership->parent_membership_id);
+
+        $this->assertSame(1, \App\Models\Invoice::withoutGlobalScopes()->where('tenant_id', $tenant->id)->count());
+        $invoice = \App\Models\Invoice::withoutGlobalScopes()->where('tenant_id', $tenant->id)->first();
+        $this->assertSame(10000, $invoice->amount_cents);
+        $this->assertStringContainsString('Clinio Rayme + Laura Sanchez', $invoice->concept);
+    }
+
+    public function test_two_for_one_promotion_can_register_new_companion_inline(): void
+    {
+        $tenant = $this->tenant();
+        $reception = $this->user($tenant, 'reception');
+        $promoPlan = $this->membershipPlan($tenant, [
+            'name' => 'Plan Bienvenida 2x1',
+            'price_cents' => 14000,
+            'duration_days' => 30,
+            'included_members' => 2,
+        ]);
+
+        $titular = $this->member($tenant, [
+            'first_name' => 'Clinio',
+            'last_name' => 'Rayme',
+            'document_number' => '74446977',
+        ]);
+
+        $this->actingAs($reception)
+            ->post("http://demo.localhost/app/members/{$titular->id}/memberships", [
+                'membership_plan_id' => $promoPlan->id,
+                'starts_on' => now()->toDateString(),
+                'new_companions' => [
+                    [
+                        'first_name' => 'Andrea',
+                        'last_name' => 'Vega',
+                        'document_number' => '75551122',
+                        'phone' => '999888777',
+                    ],
+                ],
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $newCompanion = Member::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->id)
+            ->where('document_number', '75551122')
+            ->first();
+
+        $this->assertNotNull($newCompanion);
+        $this->assertSame(2, Membership::withoutGlobalScopes()->where('tenant_id', $tenant->id)->count());
+        $this->assertSame(1, \App\Models\Invoice::withoutGlobalScopes()->where('tenant_id', $tenant->id)->count());
+
+        $invoice = \App\Models\Invoice::withoutGlobalScopes()->where('tenant_id', $tenant->id)->first();
+        $this->assertSame(14000, $invoice->amount_cents);
+        $this->assertStringContainsString('Clinio Rayme + Andrea Vega', $invoice->concept);
+    }
+
     private function plan(array $attributes = []): Plan
     {
         return Plan::create(array_merge([

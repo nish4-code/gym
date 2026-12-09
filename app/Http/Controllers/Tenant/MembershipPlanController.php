@@ -29,6 +29,7 @@ class MembershipPlanController extends Controller
                 'description' => $plan->description,
                 'price_cents' => $plan->price_cents,
                 'duration_days' => $plan->duration_days,
+                'included_members' => $plan->included_members ?? 1,
                 'is_active' => $plan->is_active,
                 'memberships_count' => $plan->memberships_count,
                 'can_update' => $request->user()->can('update', $plan),
@@ -50,7 +51,10 @@ class MembershipPlanController extends Controller
 
     public function store(StoreMembershipPlanRequest $request): RedirectResponse
     {
-        $plan = MembershipPlan::create($request->validated());
+        $data = $request->validated();
+        $data['included_members'] = $data['included_members'] ?? 1;
+
+        $plan = MembershipPlan::create($data);
 
         AuditLogger::log('membership_plan.created', $plan, [
             'name' => $plan->name,
@@ -71,6 +75,7 @@ class MembershipPlanController extends Controller
                 'description' => $plan->description,
                 'price_cents' => $plan->price_cents,
                 'duration_days' => $plan->duration_days,
+                'included_members' => $plan->included_members ?? 1,
                 'is_active' => $plan->is_active,
             ],
         ]);
@@ -78,7 +83,10 @@ class MembershipPlanController extends Controller
 
     public function update(UpdateMembershipPlanRequest $request, MembershipPlan $plan): RedirectResponse
     {
-        $plan->update($request->validated());
+        $data = $request->validated();
+        $data['included_members'] = $data['included_members'] ?? ($plan->included_members ?? 1);
+
+        $plan->update($data);
 
         AuditLogger::log('membership_plan.updated', $plan, [
             'name' => $plan->name,

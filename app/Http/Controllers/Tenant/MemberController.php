@@ -20,6 +20,7 @@ use App\Support\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -60,6 +61,17 @@ class MemberController extends Controller
             'statuses' => $this->statusOptions(),
             'documentTypes' => $this->documentTypeOptions(),
             'plans' => $this->planOptions(),
+            'companion_candidates' => Member::query()
+                ->orderBy('last_name')
+                ->orderBy('first_name')
+                ->get(['id', 'first_name', 'last_name', 'document_number'])
+                ->map(fn (Member $candidate) => [
+                    'id' => $candidate->id,
+                    'full_name' => $candidate->fullName(),
+                    'document_number' => $candidate->document_number,
+                ])
+                ->values()
+                ->all(),
             'today' => now()->toDateString(),
             'usage' => $usage,
             'retention' => $retention,
@@ -137,44 +149,123 @@ class MemberController extends Controller
     public function store(StoreMemberRequest $request): RedirectResponse
     {
         $data = $request->validated();
+        $companionIds = array_values(array_filter($data['companion_member_ids'] ?? []));
+        $newCompanionsData = $data['new_companions'] ?? [];
 
-        $member = Member::create([
-            'first_name' => $data['first_name'],
-            'last_name' => $data['last_name'],
-            'document_type' => $data['document_type'],
-            'document_number' => $data['document_number'],
-            'email' => $data['email'] ?? null,
-            'phone' => $data['phone'] ?? null,
-            'birthdate' => $data['birthdate'] ?? null,
-            'gender' => $data['gender'] ?? null,
-            'address' => $data['address'] ?? null,
-            'emergency_contact_name' => $data['emergency_contact_name'] ?? null,
-            'emergency_contact_phone' => $data['emergency_contact_phone'] ?? null,
-            'notes' => $data['notes'] ?? null,
-            'status' => $data['status'],
-            'joined_at' => $data['joined_at'],
-        ]);
+        [$member, $companionsCount] = DB::transaction(function () use ($data, $companionIds, $newCompanionsData) {
+            $member = Member::create([
+                'first_name' => $data['first_name'],
+                'last_name' => $data['last_name'],
+                'document_type' => $data['document_type'],
+                'document_number' => $data['document_number'],
+                'email' => $data['email'] ?? null,
+                'phone' => $data['phone'] ?? null,
+                'birthdate' => $data['birthdate'] ?? null,
+                'gender' => $data['gender'] ?? null,
+                'address' => $data['address'] ?? null,
+                'emergency_contact_name' => $data['emergency_contact_name'] ?? null,
+                'emergency_contact_phone' => $data['emergency_contact_phone'] ?? null,
+                'notes' => $data['notes'] ?? null,
+                'status' => $data['status'],
+                'joined_at' => $data['joined_at'],
+            ]);
 
-        AuditLogger::log('member.created', $member, [
-            'status' => $member->status->value,
-            'document_number' => $member->document_number,
-        ], TenantContext::get());
+            AuditLogger::log('member.created', $member, [
+                'status' => $member->status->value,
+                'document_number' => $member->document_number,
+            ], TenantContext::get());
 
-        if (! empty($data['membership_plan_id'])) {
-            $plan = MembershipPlan::findOrFail($data['membership_plan_id']);
-            $this->createMembership($member, $plan, Carbon::parse($data['starts_on']), null);
-        }
+            $companionsCount = 0;
+
+            if (! empty($data['membership_plan_id'])) {
+                $plan = MembershipPlan::findOrFail($data['membership_plan_id']);
+                $startsOn = Carbon::parse($data['starts_on']);
+                $membership = $this->createMembership($member, $plan, $startsOn, null);
+
+                $companions = count($companionIds) > 0
+                    ? Member::whereIn('id', $companionIds)->get()
+                    : collect();
+
+                foreach ($newCompanionsData as $newCompanion) {
+                    $createdCompanion = Member::create([
+                        'first_name' => $newCompanion['first_name'],
+                        'last_name' => $newCompanion['last_name'],
+                        'document_type' => DocumentType::Dni->value,
+                        'document_number' => $newCompanion['document_number'],
+                        'phone' => $newCompanion['phone'] ?? null,
+                        'status' => MemberStatus::Active->value,
+                        'joined_at' => $data['joined_at'],
+                    ]);
+
+                    AuditLogger::log('member.created', $createdCompanion, [
+                        'status' => $createdCompanion->status->value,
+                        'document_number' => $createdCompanion->document_number,
+                        'source' => 'promotion_companion',
+                    ], TenantContext::get());
+
+                    $companions->push($createdCompanion);
+                }
+
+                foreach ($companions as $companion) {
+                    $companionMembership = Membership::create([
+                        'member_id' => $companion->id,
+                        'membership_plan_id' => $plan->id,
+                        'parent_membership_id' => $membership->id,
+                        'starts_on' => $membership->starts_on->toDateString(),
+                        'ends_on' => $membership->ends_on->toDateString(),
+                        'status' => MembershipStatus::Active->value,
+                        'price_cents' => 0,
+                        'notes' => "Incluido en {$plan->name} (titular: {$member->fullName()})",
+                    ]);
+
+                    if (! $companion->isActive()) {
+                        $companion->update(['status' => MemberStatus::Active->value]);
+                    }
+
+                    AuditLogger::log('membership.created', $companionMembership, [
+                        'member_id' => $companion->id,
+                        'plan' => $plan->name,
+                        'parent_membership_id' => $membership->id,
+                        'starts_on' => $companionMembership->starts_on->toDateString(),
+                        'ends_on' => $companionMembership->ends_on->toDateString(),
+                    ], TenantContext::get());
+                }
+
+                if ($companions->isNotEmpty()) {
+                    $invoice = Invoice::where('membership_id', $membership->id)->first();
+                    if ($invoice) {
+                        $names = collect([$member->fullName(), ...$companions->map(fn (Member $item) => $item->fullName())->all()])->implode(' + ');
+                        $invoice->update([
+                            'concept' => "Membresia {$plan->name} ({$names})",
+                        ]);
+                    }
+                    $companionsCount = $companions->count();
+                }
+            }
+
+            return [$member, $companionsCount];
+        });
+
+        $message = $companionsCount > 0
+            ? 'Clientes registrados con promocion y un unico recibo.'
+            : 'Cliente registrado correctamente.';
 
         return redirect("/app/members/{$member->id}")
-            ->with('success', 'Socio registrado correctamente.');
+            ->with('success', $message);
     }
 
     public function show(Request $request, Member $member): Response
     {
         $this->authorize('view', $member);
 
-        $member->load(['memberships' => fn ($query) => $query->with('plan')->orderByDesc('starts_on')]);
-        $current = $member->currentMembership();
+        $member->load([
+            'memberships' => fn ($query) => $query
+                ->with(['plan', 'parentMembership.member', 'companionMemberships.member'])
+                ->orderByDesc('starts_on'),
+        ]);
+        $current = $member->memberships->first(fn (Membership $membership) => $membership->isCurrent());
+        $lastMembership = $member->memberships
+            ->first(fn (Membership $membership) => $membership->status !== MembershipStatus::Cancelled);
         $actor = $request->user();
         $monthParam = $request->string('month')->toString();
 
@@ -190,9 +281,22 @@ class MemberController extends Controller
                 'created_at' => $member->created_at,
             ],
             'current_membership' => $current ? $this->membershipData($current) : null,
+            'last_membership' => $lastMembership ? $this->membershipData($lastMembership) : null,
             'history' => $member->memberships->map(fn (Membership $membership) => $this->membershipData($membership)),
             'attendance_calendar' => $this->attendanceCalendar($member, $monthParam),
             'plans' => $this->planOptions(),
+            'companion_candidates' => Member::query()
+                ->where('id', '!=', $member->id)
+                ->orderBy('last_name')
+                ->orderBy('first_name')
+                ->get(['id', 'first_name', 'last_name', 'document_number'])
+                ->map(fn (Member $candidate) => [
+                    'id' => $candidate->id,
+                    'full_name' => $candidate->fullName(),
+                    'document_number' => $candidate->document_number,
+                ])
+                ->values()
+                ->all(),
             'can_update' => $actor->can('update', $member),
             'can_delete' => $actor->can('delete', $member),
             'can_manage_memberships' => $actor->can('update', $member),
@@ -523,6 +627,7 @@ class MemberController extends Controller
 
         return [
             'id' => $membership->id,
+            'membership_plan_id' => $membership->membership_plan_id,
             'plan_name' => $membership->plan?->name,
             'starts_on' => $membership->starts_on->toDateString(),
             'ends_on' => $membership->ends_on->toDateString(),
@@ -531,6 +636,22 @@ class MemberController extends Controller
             'price_cents' => $membership->price_cents,
             'days_left' => $membership->daysLeft(),
             'notes' => $membership->notes,
+            'covered_by' => $membership->relationLoaded('parentMembership') && $membership->parentMembership?->member
+                ? [
+                    'id' => $membership->parentMembership->member->id,
+                    'full_name' => $membership->parentMembership->member->fullName(),
+                ]
+                : null,
+            'companions' => $membership->relationLoaded('companionMemberships')
+                ? $membership->companionMemberships
+                    ->filter(fn (Membership $item) => $item->member !== null)
+                    ->map(fn (Membership $item) => [
+                        'id' => $item->member->id,
+                        'full_name' => $item->member->fullName(),
+                    ])
+                    ->values()
+                    ->all()
+                : [],
         ];
     }
 
@@ -543,8 +664,10 @@ class MemberController extends Controller
             ->map(fn (MembershipPlan $plan) => [
                 'id' => $plan->id,
                 'name' => $plan->name,
+                'description' => $plan->description,
                 'price_cents' => $plan->price_cents,
                 'duration_days' => $plan->duration_days,
+                'included_members' => $plan->included_members ?? 1,
             ])
             ->all();
     }

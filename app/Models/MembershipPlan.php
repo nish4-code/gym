@@ -19,6 +19,7 @@ class MembershipPlan extends Model
         'description',
         'price_cents',
         'duration_days',
+        'included_members',
         'is_active',
     ];
 
@@ -27,6 +28,7 @@ class MembershipPlan extends Model
         return [
             'price_cents' => 'integer',
             'duration_days' => 'integer',
+            'included_members' => 'integer',
             'is_active' => 'boolean',
         ];
     }

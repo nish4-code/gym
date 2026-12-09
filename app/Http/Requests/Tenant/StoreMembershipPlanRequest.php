@@ -29,6 +29,7 @@ class StoreMembershipPlanRequest extends FormRequest
             'description' => ['nullable', 'string', 'max:255'],
             'price_cents' => ['required', 'integer', 'min:0', 'max:100000000'],
             'duration_days' => ['required', 'integer', 'min:1', 'max:3650'],
+            'included_members' => ['nullable', 'integer', 'min:1', 'max:10'],
             'is_active' => ['boolean'],
         ];
     }

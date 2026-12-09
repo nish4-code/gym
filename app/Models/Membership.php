@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Membership extends Model
 {
@@ -17,6 +18,7 @@ class Membership extends Model
         'tenant_id',
         'member_id',
         'membership_plan_id',
+        'parent_membership_id',
         'starts_on',
         'ends_on',
         'status',
@@ -44,6 +46,16 @@ class Membership extends Model
     public function plan(): BelongsTo
     {
         return $this->belongsTo(MembershipPlan::class, 'membership_plan_id');
+    }
+
+    public function parentMembership(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'parent_membership_id');
+    }
+
+    public function companionMemberships(): HasMany
+    {
+        return $this->hasMany(self::class, 'parent_membership_id');
     }
 
     public function effectiveStatus(): MembershipStatus

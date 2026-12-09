@@ -17,10 +17,13 @@ import {
     Phone,
     Plus,
     Receipt,
+    RefreshCw,
     ShieldAlert,
     Trash2,
     User,
     UserCheck,
+    UserPlus,
+    Users,
     X,
 } from 'lucide-react';
 import { TenantLayout } from '@/layouts/tenant-layout';
@@ -311,9 +314,11 @@ function DataRow({ icon: Icon, label, value }) {
 export default function MemberShow({
     member,
     current_membership,
+    last_membership,
     history,
     attendance_calendar,
     plans,
+    companion_candidates,
     can_update,
     can_delete,
     can_manage_memberships,
@@ -324,22 +329,118 @@ export default function MemberShow({
     const [deleteConfirm, setDeleteConfirm] = useState(false);
     const [cancelConfirm, setCancelConfirm] = useState(false);
     const [membershipOpen, setMembershipOpen] = useState(false);
+    const [companionSlots, setCompanionSlots] = useState([]);
+
+    const previousPlan = last_membership
+        ? plans.find((plan) => plan.id === last_membership.membership_plan_id) ?? null
+        : null;
 
     const form = useForm({
-        membership_plan_id: plans[0]?.id ?? '',
+        membership_plan_id: previousPlan?.id ?? plans[0]?.id ?? '',
         starts_on: default_starts_on,
         notes: '',
+        companion_member_ids: [],
+        new_companions: [],
     });
 
     const selectedPlan = plans.find((plan) => plan.id === form.data.membership_plan_id);
     const expectedEnd = selectedPlan ? addDays(form.data.starts_on, selectedPlan.duration_days) : null;
+    const maxCompanions = Math.max(0, (selectedPlan?.included_members ?? 1) - 1);
+
+    const buildEmptySlots = (count) =>
+        Array.from({ length: count }, () => ({
+            mode: 'existing',
+            member_id: '',
+            first_name: '',
+            last_name: '',
+            document_number: '',
+            phone: '',
+        }));
+
+    const openRenewModal = (planId = null) => {
+        const targetPlanId = planId ?? previousPlan?.id ?? plans[0]?.id ?? '';
+        const targetPlan = plans.find((plan) => plan.id === targetPlanId);
+        const slotsCount = Math.max(0, (targetPlan?.included_members ?? 1) - 1);
+
+        form.clearErrors();
+        form.setData({
+            membership_plan_id: targetPlanId,
+            starts_on: default_starts_on,
+            notes: '',
+            companion_member_ids: [],
+            new_companions: [],
+        });
+        setCompanionSlots(buildEmptySlots(slotsCount));
+        setMembershipOpen(true);
+    };
+
+    const selectPlanInModal = (plan) => {
+        const slotsCount = Math.max(0, (plan.included_members ?? 1) - 1);
+        form.setData({
+            ...form.data,
+            membership_plan_id: plan.id,
+            companion_member_ids: [],
+            new_companions: [],
+        });
+        setCompanionSlots(buildEmptySlots(slotsCount));
+    };
+
+    const updateCompanionSlot = (slotIndex, patch) => {
+        setCompanionSlots((current) =>
+            current.map((slot, index) => (index === slotIndex ? { ...slot, ...patch } : slot)),
+        );
+    };
+
+    const quickRenewSamePlan = () => {
+        if (!previousPlan) {
+            openRenewModal();
+            return;
+        }
+
+        router.post(
+            `/app/members/${member.id}/memberships`,
+            {
+                membership_plan_id: previousPlan.id,
+                starts_on: default_starts_on,
+                notes: 'Renovacion rapida del plan anterior',
+            },
+            { preserveScroll: true },
+        );
+    };
 
     const assignMembership = (event) => {
         event.preventDefault();
+
+        const companionIds = companionSlots
+            .filter((slot) => slot.mode === 'existing' && slot.member_id)
+            .map((slot) => slot.member_id);
+
+        const newCompanions = companionSlots
+            .filter(
+                (slot) =>
+                    slot.mode === 'new' &&
+                    (slot.first_name.trim() || slot.last_name.trim() || slot.document_number.trim()),
+            )
+            .map((slot) => ({
+                first_name: slot.first_name.trim(),
+                last_name: slot.last_name.trim(),
+                document_number: slot.document_number.trim(),
+                phone: slot.phone.trim() || null,
+            }));
+
+        form.transform((data) => ({
+            membership_plan_id: data.membership_plan_id,
+            starts_on: data.starts_on,
+            notes: data.notes,
+            companion_member_ids: companionIds,
+            new_companions: newCompanions,
+        }));
+
         form.post(`/app/members/${member.id}/memberships`, {
             preserveScroll: true,
             onSuccess: () => {
                 form.reset('notes');
+                setCompanionSlots([]);
                 setMembershipOpen(false);
             },
         });
@@ -392,9 +493,9 @@ export default function MemberShow({
                             </Button>
                         )}
                         {can_manage_memberships && plans.length > 0 && (
-                            <Button onClick={() => setMembershipOpen(true)}>
-                                <Plus className="size-4" />
-                                Nueva membresia
+                            <Button onClick={() => openRenewModal()}>
+                                <RefreshCw className="size-4" />
+                                {current_membership || last_membership ? 'Renovar suscripcion' : 'Asignar plan'}
                             </Button>
                         )}
                         {can_delete &&
@@ -497,6 +598,74 @@ export default function MemberShow({
                                         </div>
                                     </dl>
 
+                                    {current_membership.covered_by && (
+                                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/25 bg-primary/5 px-3.5 py-2.5 text-xs">
+                                            <div className="flex items-center gap-2">
+                                                <Users className="size-4 text-primary" />
+                                                <span>
+                                                    Incluido en promocion pagada por{' '}
+                                                    <Link
+                                                        href={`/app/members/${current_membership.covered_by.id}`}
+                                                        className="font-semibold text-primary hover:underline"
+                                                    >
+                                                        {current_membership.covered_by.full_name}
+                                                    </Link>
+                                                    . Un solo pago cubre a ambos.
+                                                </span>
+                                            </div>
+                                            <Badge variant="outline">Pago compartido</Badge>
+                                        </div>
+                                    )}
+
+                                    {current_membership.companions?.length > 0 && (
+                                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/25 bg-primary/5 px-3.5 py-2.5 text-xs">
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                <Users className="size-4 text-primary" />
+                                                <span>Promocion compartida con:</span>
+                                                {current_membership.companions.map((companion, index) => (
+                                                    <span key={companion.id}>
+                                                        {index > 0 && ', '}
+                                                        <Link
+                                                            href={`/app/members/${companion.id}`}
+                                                            className="font-semibold text-primary hover:underline"
+                                                        >
+                                                            {companion.full_name}
+                                                        </Link>
+                                                    </span>
+                                                ))}
+                                                <span className="text-muted-foreground">
+                                                    (al pagar el recibo quedan cubiertos ambos).
+                                                </span>
+                                            </div>
+                                            <Badge variant="outline">Pago unico</Badge>
+                                        </div>
+                                    )}
+
+                                    {can_manage_memberships && current_membership.days_left <= 7 && plans.length > 0 && (
+                                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/35 bg-amber-500/10 p-3.5">
+                                            <div>
+                                                <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
+                                                    Suscripcion proxima a vencer
+                                                </p>
+                                                <p className="text-xs text-muted-foreground">
+                                                    Puedes renovar desde el {formatDate(default_starts_on)} sin perder
+                                                    dias vigentes.
+                                                </p>
+                                            </div>
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                {previousPlan && (
+                                                    <Button size="sm" onClick={quickRenewSamePlan}>
+                                                        <RefreshCw className="size-3.5" />
+                                                        Renovar {previousPlan.name} ({formatCurrency(previousPlan.price_cents)})
+                                                    </Button>
+                                                )}
+                                                <Button size="sm" variant="outline" onClick={() => openRenewModal()}>
+                                                    Escoger otro plan
+                                                </Button>
+                                            </div>
+                                        </div>
+                                    )}
+
                                     {can_manage_memberships &&
                                         (cancelConfirm ? (
                                             <div className="flex flex-wrap items-center gap-2">
@@ -518,13 +687,43 @@ export default function MemberShow({
                                             </Button>
                                         ))}
                                 </div>
+                            ) : last_membership ? (
+                                <div className="rounded-xl border border-rose-500/30 bg-rose-500/8 p-4">
+                                    <div className="flex flex-wrap items-start justify-between gap-3">
+                                        <div>
+                                            <p className="text-sm font-semibold text-rose-700 dark:text-rose-300">
+                                                Suscripcion vencida
+                                            </p>
+                                            <p className="mt-0.5 text-xs text-muted-foreground">
+                                                Plan anterior: <strong className="text-foreground">{last_membership.plan_name}</strong> ·
+                                                Vencio el {formatDate(last_membership.ends_on)}.
+                                            </p>
+                                        </div>
+                                        <Badge variant="destructive">Vencida</Badge>
+                                    </div>
+                                    {can_manage_memberships && plans.length > 0 && (
+                                        <div className="mt-4 flex flex-wrap items-center gap-2">
+                                            {previousPlan && (
+                                                <Button size="sm" onClick={quickRenewSamePlan}>
+                                                    <RefreshCw className="size-3.5" />
+                                                    Usar mismo plan ({previousPlan.name} ·{' '}
+                                                    {formatCurrency(previousPlan.price_cents)})
+                                                </Button>
+                                            )}
+                                            <Button size="sm" variant="outline" onClick={() => openRenewModal()}>
+                                                <CreditCard className="size-3.5" />
+                                                Escoger otro plan
+                                            </Button>
+                                        </div>
+                                    )}
+                                </div>
                             ) : (
                                 <EmptyState
                                     icon={CreditCard}
-                                    title="El socio no tiene una membresia vigente"
+                                    title="El cliente no tiene una membresia vigente"
                                     description={
                                         can_manage_memberships && plans.length > 0
-                                            ? 'Asigna una nueva membresia desde el boton de la cabecera.'
+                                            ? 'Asigna un plan desde el boton superior para activar su acceso.'
                                             : 'Cuando se asigne una membresia aparecera aqui.'
                                     }
                                 />
@@ -659,11 +858,14 @@ export default function MemberShow({
             </div>
 
             <Dialog open={membershipOpen} onOpenChange={setMembershipOpen}>
-                <DialogContent>
+                <DialogContent className="sm:max-w-3xl">
                     <DialogHeader>
-                        <DialogTitle>Nueva membresia</DialogTitle>
+                        <DialogTitle>
+                            {current_membership || last_membership ? 'Renovar suscripcion' : 'Asignar plan'}
+                        </DialogTitle>
                         <DialogDescription>
-                            Alta o renovacion con el plan y la fecha de inicio.
+                            Elige un plan. En promociones 2x1 puedes elegir un cliente existente o registrar al
+                            acompañante aqui mismo con un unico pago.
                         </DialogDescription>
                     </DialogHeader>
                     {plans.length === 0 ? (
@@ -677,29 +879,193 @@ export default function MemberShow({
                         </div>
                     ) : (
                         <form onSubmit={assignMembership} className="space-y-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="membership_plan_id">Plan</Label>
-                                <Select
-                                    id="membership_plan_id"
-                                    value={form.data.membership_plan_id}
-                                    onChange={(event) =>
-                                        form.setData('membership_plan_id', event.target.value)
-                                    }
-                                >
-                                    {plans.map((plan) => (
-                                        <option key={plan.id} value={plan.id}>
-                                            {plan.name} - {formatCurrency(plan.price_cents)} / {plan.duration_days}{' '}
-                                            dias
-                                        </option>
-                                    ))}
-                                </Select>
+                            <div className="space-y-1.5">
+                                <Label>Selecciona un plan</Label>
+                                <div className="grid gap-2 sm:grid-cols-3">
+                                    {plans.map((plan) => {
+                                        const active = form.data.membership_plan_id === plan.id;
+                                        const isPrevious = previousPlan?.id === plan.id;
+
+                                        return (
+                                            <button
+                                                key={plan.id}
+                                                type="button"
+                                                onClick={() => selectPlanInModal(plan)}
+                                                className={cn(
+                                                    'flex flex-col justify-between rounded-xl border p-3 text-left transition-all',
+                                                    active
+                                                        ? 'border-primary bg-primary/10 ring-1 ring-primary'
+                                                        : 'bg-background hover:bg-accent/50',
+                                                )}
+                                            >
+                                                <div className="flex items-start justify-between gap-1.5">
+                                                    <p className="truncate text-sm font-semibold">{plan.name}</p>
+                                                    <div className="flex shrink-0 gap-1">
+                                                        {(plan.included_members ?? 1) > 1 && (
+                                                            <Badge
+                                                                variant="outline"
+                                                                className="border-primary/40 px-1.5 py-0 text-[10px] text-primary"
+                                                            >
+                                                                {plan.included_members}x1
+                                                            </Badge>
+                                                        )}
+                                                        {isPrevious && (
+                                                            <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
+                                                                Anterior
+                                                            </Badge>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                                <div className="mt-1.5 flex items-baseline gap-1">
+                                                    <span className="text-base font-bold">
+                                                        {formatCurrency(plan.price_cents)}
+                                                    </span>
+                                                    <span className="text-xs text-muted-foreground">
+                                                        / {plan.duration_days}d
+                                                    </span>
+                                                </div>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
                                 {form.errors.membership_plan_id && (
                                     <p className="text-xs text-destructive">{form.errors.membership_plan_id}</p>
                                 )}
                             </div>
 
-                            <div className="grid gap-4 sm:grid-cols-2">
-                                <div className="space-y-2">
+                            {maxCompanions > 0 && (
+                                <div className="space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-3.5">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <div>
+                                            <p className="text-sm font-semibold">
+                                                Promocion {selectedPlan.included_members}x1 · Acompañante incluido
+                                            </p>
+                                            <p className="text-xs text-muted-foreground">
+                                                Un solo pago de {formatCurrency(selectedPlan.price_cents)} cubre a ambos
+                                                clientes. Al cobrar el recibo quedan pagados los dos.
+                                            </p>
+                                        </div>
+                                        <Badge variant="outline" className="border-primary/40 text-primary">
+                                            Pago unico
+                                        </Badge>
+                                    </div>
+
+                                    {companionSlots.map((slot, slotIndex) => (
+                                        <div key={slotIndex} className="space-y-2.5 rounded-lg border bg-background p-3">
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <span className="text-xs font-semibold text-muted-foreground">
+                                                    Acompañante {slotIndex + 1} (opcional)
+                                                </span>
+                                                <div className="inline-flex rounded-md border bg-muted/40 p-0.5 text-xs">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            updateCompanionSlot(slotIndex, { mode: 'existing' })
+                                                        }
+                                                        className={cn(
+                                                            'rounded px-2.5 py-1 font-medium transition-colors',
+                                                            slot.mode === 'existing'
+                                                                ? 'bg-background text-foreground shadow-xs'
+                                                                : 'text-muted-foreground hover:text-foreground',
+                                                        )}
+                                                    >
+                                                        Cliente existente
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => updateCompanionSlot(slotIndex, { mode: 'new' })}
+                                                        className={cn(
+                                                            'inline-flex items-center gap-1 rounded px-2.5 py-1 font-medium transition-colors',
+                                                            slot.mode === 'new'
+                                                                ? 'bg-background text-foreground shadow-xs'
+                                                                : 'text-muted-foreground hover:text-foreground',
+                                                        )}
+                                                    >
+                                                        <UserPlus className="size-3" />
+                                                        Registrar nuevo
+                                                    </button>
+                                                </div>
+                                            </div>
+
+                                            {slot.mode === 'existing' ? (
+                                                <Select
+                                                    value={slot.member_id}
+                                                    onChange={(event) =>
+                                                        updateCompanionSlot(slotIndex, {
+                                                            member_id: event.target.value,
+                                                        })
+                                                    }
+                                                >
+                                                    <option value="">Sin acompañante</option>
+                                                    {(companion_candidates ?? []).map((candidate) => (
+                                                        <option key={candidate.id} value={candidate.id}>
+                                                            {candidate.full_name} - {candidate.document_number}
+                                                        </option>
+                                                    ))}
+                                                </Select>
+                                            ) : (
+                                                <div className="grid gap-2 sm:grid-cols-4">
+                                                    <Input
+                                                        placeholder="Nombre *"
+                                                        value={slot.first_name}
+                                                        onChange={(event) =>
+                                                            updateCompanionSlot(slotIndex, {
+                                                                first_name: event.target.value,
+                                                            })
+                                                        }
+                                                    />
+                                                    <Input
+                                                        placeholder="Apellidos *"
+                                                        value={slot.last_name}
+                                                        onChange={(event) =>
+                                                            updateCompanionSlot(slotIndex, {
+                                                                last_name: event.target.value,
+                                                            })
+                                                        }
+                                                    />
+                                                    <Input
+                                                        placeholder="DNI *"
+                                                        value={slot.document_number}
+                                                        onChange={(event) =>
+                                                            updateCompanionSlot(slotIndex, {
+                                                                document_number: event.target.value,
+                                                            })
+                                                        }
+                                                    />
+                                                    <Input
+                                                        placeholder="Telefono"
+                                                        value={slot.phone}
+                                                        onChange={(event) =>
+                                                            updateCompanionSlot(slotIndex, {
+                                                                phone: event.target.value,
+                                                            })
+                                                        }
+                                                    />
+                                                </div>
+                                            )}
+                                        </div>
+                                    ))}
+
+                                    {(form.errors.companion_member_ids ||
+                                        form.errors['companion_member_ids.0'] ||
+                                        form.errors.new_companions ||
+                                        form.errors['new_companions.0.first_name'] ||
+                                        form.errors['new_companions.0.last_name'] ||
+                                        form.errors['new_companions.0.document_number']) && (
+                                        <p className="text-xs text-destructive">
+                                            {form.errors.companion_member_ids ||
+                                                form.errors['companion_member_ids.0'] ||
+                                                form.errors.new_companions ||
+                                                form.errors['new_companions.0.first_name'] ||
+                                                form.errors['new_companions.0.last_name'] ||
+                                                form.errors['new_companions.0.document_number']}
+                                        </p>
+                                    )}
+                                </div>
+                            )}
+
+                            <div className="grid gap-3 sm:grid-cols-3">
+                                <div className="space-y-1.5">
                                     <Label htmlFor="starts_on">Fecha de inicio</Label>
                                     <Input
                                         id="starts_on"
@@ -712,25 +1078,22 @@ export default function MemberShow({
                                     )}
                                 </div>
 
-                                <div className="space-y-2">
-                                    <Label>Fin estimado</Label>
-                                    <div className="flex h-9 items-center rounded-md border bg-muted/40 px-3 text-sm">
+                                <div className="space-y-1.5">
+                                    <Label>Vencimiento estimado</Label>
+                                    <div className="flex h-9 items-center rounded-md border bg-muted/40 px-3 text-sm font-medium">
                                         {expectedEnd ? formatDate(expectedEnd) : 'Sin fecha'}
                                     </div>
                                 </div>
-                            </div>
 
-                            <div className="space-y-2">
-                                <Label htmlFor="notes">Notas</Label>
-                                <Textarea
-                                    id="notes"
-                                    value={form.data.notes}
-                                    onChange={(event) => form.setData('notes', event.target.value)}
-                                    placeholder="Observaciones de la membresia"
-                                />
-                                {form.errors.notes && (
-                                    <p className="text-xs text-destructive">{form.errors.notes}</p>
-                                )}
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="notes">Notas (opcional)</Label>
+                                    <Input
+                                        id="notes"
+                                        value={form.data.notes}
+                                        onChange={(event) => form.setData('notes', event.target.value)}
+                                        placeholder="Observaciones"
+                                    />
+                                </div>
                             </div>
 
                             <DialogFooter>
@@ -738,8 +1101,10 @@ export default function MemberShow({
                                     Cancelar
                                 </Button>
                                 <Button type="submit" disabled={form.processing}>
-                                    <Plus className="size-4" />
-                                    Asignar membresia
+                                    <RefreshCw className="size-4" />
+                                    {current_membership || last_membership
+                                        ? 'Confirmar renovacion'
+                                        : 'Asignar membresia'}
                                 </Button>
                             </DialogFooter>
                         </form>

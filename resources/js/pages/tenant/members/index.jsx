@@ -55,7 +55,18 @@ const wizardSteps = [
 
 const stepFieldMap = {
     1: ['first_name', 'last_name', 'document_type', 'document_number', 'phone', 'email'],
-    2: ['membership_plan_id', 'starts_on', 'status', 'joined_at'],
+    2: [
+        'membership_plan_id',
+        'starts_on',
+        'status',
+        'joined_at',
+        'companion_member_ids',
+        'companion_member_ids.0',
+        'new_companions',
+        'new_companions.0.first_name',
+        'new_companions.0.last_name',
+        'new_companions.0.document_number',
+    ],
     3: ['birthdate', 'gender', 'address', 'emergency_contact_name', 'emergency_contact_phone', 'notes'],
 };
 
@@ -189,6 +200,7 @@ export default function MembersIndex({
     statuses,
     documentTypes,
     plans,
+    companion_candidates,
     today,
     usage,
     retention,
@@ -200,6 +212,7 @@ export default function MembersIndex({
     const [segment, setSegment] = useState(filters.segment ?? '');
     const [createOpen, setCreateOpen] = useState(false);
     const [step, setStep] = useState(1);
+    const [companionSlots, setCompanionSlots] = useState([]);
     const percent = usage.limit ? Math.min(100, Math.round((usage.total / usage.limit) * 100)) : 0;
 
     const form = useForm({
@@ -222,6 +235,30 @@ export default function MembersIndex({
     });
 
     const selectedPlan = plans?.find((plan) => plan.id === form.data.membership_plan_id) ?? null;
+    const maxCompanions = Math.max(0, (selectedPlan?.included_members ?? 1) - 1);
+
+    const buildCompanionSlots = (count) =>
+        Array.from({ length: count }, () => ({
+            mode: 'new',
+            member_id: '',
+            first_name: '',
+            last_name: '',
+            document_number: '',
+            phone: '',
+        }));
+
+    const handlePlanChange = (planId) => {
+        form.setData('membership_plan_id', planId);
+        const plan = plans?.find((item) => item.id === planId);
+        const count = Math.max(0, (plan?.included_members ?? 1) - 1);
+        setCompanionSlots(buildCompanionSlots(count));
+    };
+
+    const updateCompanionSlot = (slotIndex, patch) => {
+        setCompanionSlots((current) =>
+            current.map((slot, index) => (index === slotIndex ? { ...slot, ...patch } : slot)),
+        );
+    };
 
     useEffect(() => {
         setSearch(filters.search ?? '');
@@ -244,6 +281,7 @@ export default function MembersIndex({
     const openCreate = () => {
         form.reset();
         form.clearErrors();
+        setCompanionSlots([]);
         setStep(1);
         setCreateOpen(true);
     };
@@ -288,15 +326,35 @@ export default function MembersIndex({
             return;
         }
 
+        const companionIds = companionSlots
+            .filter((slot) => slot.mode === 'existing' && slot.member_id)
+            .map((slot) => slot.member_id);
+
+        const newCompanions = companionSlots
+            .filter(
+                (slot) =>
+                    slot.mode === 'new' &&
+                    (slot.first_name.trim() || slot.last_name.trim() || slot.document_number.trim()),
+            )
+            .map((slot) => ({
+                first_name: slot.first_name.trim(),
+                last_name: slot.last_name.trim(),
+                document_number: slot.document_number.trim(),
+                phone: slot.phone.trim() || null,
+            }));
+
         form.transform((data) => ({
             ...data,
             starts_on: data.membership_plan_id ? data.starts_on : null,
+            companion_member_ids: companionIds,
+            new_companions: newCompanions,
         }));
 
         form.post('/app/members', {
             preserveScroll: true,
             onSuccess: () => {
                 form.reset();
+                setCompanionSlots([]);
                 setStep(1);
                 setCreateOpen(false);
             },
@@ -731,18 +789,147 @@ export default function MembersIndex({
                                     <Select
                                         id="membership_plan_id"
                                         value={form.data.membership_plan_id}
-                                        onChange={(event) => form.setData('membership_plan_id', event.target.value)}
+                                        onChange={(event) => handlePlanChange(event.target.value)}
                                     >
                                         <option value="">Sin membresia inicial</option>
                                         {(plans ?? []).map((plan) => (
                                             <option key={plan.id} value={plan.id}>
-                                                {plan.name} - {formatCurrency(plan.price_cents)} / {plan.duration_days}{' '}
-                                                dias
+                                                {plan.name}
+                                                {(plan.included_members ?? 1) > 1
+                                                    ? ` (Promo ${plan.included_members}x1)`
+                                                    : ''}{' '}
+                                                - {formatCurrency(plan.price_cents)} / {plan.duration_days} dias
                                             </option>
                                         ))}
                                     </Select>
                                     <FieldError message={form.errors.membership_plan_id} />
                                 </div>
+
+                                {maxCompanions > 0 && (
+                                    <div className="space-y-2.5 rounded-xl border border-primary/30 bg-primary/5 p-3 sm:col-span-2">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <div>
+                                                <p className="text-xs font-semibold">
+                                                    Promocion {selectedPlan.included_members}x1 · Acompañante incluido
+                                                </p>
+                                                <p className="text-[11px] text-muted-foreground">
+                                                    Un solo pago de {formatCurrency(selectedPlan.price_cents)} cubre a
+                                                    ambos clientes.
+                                                </p>
+                                            </div>
+                                            <Badge variant="outline" className="border-primary/40 text-primary">
+                                                Pago unico
+                                            </Badge>
+                                        </div>
+
+                                        {companionSlots.map((slot, slotIndex) => (
+                                            <div key={slotIndex} className="space-y-2 rounded-lg border bg-background p-2.5">
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                    <span className="text-[11px] font-medium text-muted-foreground">
+                                                        Acompañante {slotIndex + 1} (opcional)
+                                                    </span>
+                                                    <div className="inline-flex rounded-md border bg-muted/40 p-0.5 text-[11px]">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                updateCompanionSlot(slotIndex, { mode: 'new' })
+                                                            }
+                                                            className={cn(
+                                                                'rounded px-2 py-0.5 font-medium transition-colors',
+                                                                slot.mode === 'new'
+                                                                    ? 'bg-background text-foreground shadow-xs'
+                                                                    : 'text-muted-foreground hover:text-foreground',
+                                                            )}
+                                                        >
+                                                            Registrar nuevo
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                updateCompanionSlot(slotIndex, { mode: 'existing' })
+                                                            }
+                                                            className={cn(
+                                                                'rounded px-2 py-0.5 font-medium transition-colors',
+                                                                slot.mode === 'existing'
+                                                                    ? 'bg-background text-foreground shadow-xs'
+                                                                    : 'text-muted-foreground hover:text-foreground',
+                                                            )}
+                                                        >
+                                                            Cliente existente
+                                                        </button>
+                                                    </div>
+                                                </div>
+
+                                                {slot.mode === 'new' ? (
+                                                    <div className="grid gap-2 sm:grid-cols-2">
+                                                        <Input
+                                                            placeholder="Nombre *"
+                                                            value={slot.first_name}
+                                                            onChange={(event) =>
+                                                                updateCompanionSlot(slotIndex, {
+                                                                    first_name: event.target.value,
+                                                                })
+                                                            }
+                                                        />
+                                                        <Input
+                                                            placeholder="Apellidos *"
+                                                            value={slot.last_name}
+                                                            onChange={(event) =>
+                                                                updateCompanionSlot(slotIndex, {
+                                                                    last_name: event.target.value,
+                                                                })
+                                                            }
+                                                        />
+                                                        <Input
+                                                            placeholder="DNI *"
+                                                            value={slot.document_number}
+                                                            onChange={(event) =>
+                                                                updateCompanionSlot(slotIndex, {
+                                                                    document_number: event.target.value,
+                                                                })
+                                                            }
+                                                        />
+                                                        <Input
+                                                            placeholder="Telefono"
+                                                            value={slot.phone}
+                                                            onChange={(event) =>
+                                                                updateCompanionSlot(slotIndex, {
+                                                                    phone: event.target.value,
+                                                                })
+                                                            }
+                                                        />
+                                                    </div>
+                                                ) : (
+                                                    <Select
+                                                        value={slot.member_id}
+                                                        onChange={(event) =>
+                                                            updateCompanionSlot(slotIndex, {
+                                                                member_id: event.target.value,
+                                                            })
+                                                        }
+                                                    >
+                                                        <option value="">Sin acompañante</option>
+                                                        {(companion_candidates ?? []).map((candidate) => (
+                                                            <option key={candidate.id} value={candidate.id}>
+                                                                {candidate.full_name} - {candidate.document_number}
+                                                            </option>
+                                                        ))}
+                                                    </Select>
+                                                )}
+                                            </div>
+                                        ))}
+
+                                        <FieldError
+                                            message={
+                                                form.errors.companion_member_ids ||
+                                                form.errors['companion_member_ids.0'] ||
+                                                form.errors['new_companions.0.first_name'] ||
+                                                form.errors['new_companions.0.last_name'] ||
+                                                form.errors['new_companions.0.document_number']
+                                            }
+                                        />
+                                    </div>
+                                )}
 
                                 {selectedPlan && (
                                     <div className="space-y-1.5 sm:col-span-2">

@@ -57,6 +57,21 @@ export function PlanFields({ form, bare = false }) {
                         <p className="text-xs text-destructive">{form.errors.duration_days}</p>
                     )}
                 </div>
+                <div className="space-y-2 sm:col-span-2">
+                    <Label htmlFor="included_members">Personas incluidas (1 = individual, 2 = promo 2x1)</Label>
+                    <Input
+                        id="included_members"
+                        type="number"
+                        min="1"
+                        max="10"
+                        value={form.data.included_members ?? '1'}
+                        onChange={(event) => form.setData('included_members', event.target.value)}
+                        placeholder="1"
+                    />
+                    {form.errors.included_members && (
+                        <p className="text-xs text-destructive">{form.errors.included_members}</p>
+                    )}
+                </div>
                 <label className="flex items-center gap-3 rounded-lg border p-3 sm:col-span-2">
                     <input
                         type="checkbox"
@@ -131,6 +146,21 @@ export function PlanFields({ form, bare = false }) {
                     />
                     {form.errors.duration_days && (
                         <p className="text-xs text-destructive">{form.errors.duration_days}</p>
+                    )}
+                </div>
+                <div className="space-y-2 sm:col-span-2">
+                    <Label htmlFor="included_members">Personas incluidas (1 = individual, 2 = promo 2x1)</Label>
+                    <Input
+                        id="included_members"
+                        type="number"
+                        min="1"
+                        max="10"
+                        value={form.data.included_members ?? '1'}
+                        onChange={(event) => form.setData('included_members', event.target.value)}
+                        placeholder="1"
+                    />
+                    {form.errors.included_members && (
+                        <p className="text-xs text-destructive">{form.errors.included_members}</p>
                     )}
                 </div>
 

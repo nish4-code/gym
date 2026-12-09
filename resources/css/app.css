@@ -129,6 +129,21 @@
         @apply bg-background text-foreground;
     }
 
+    button:not(:disabled),
+    [role='button']:not([aria-disabled='true']),
+    [role='menuitem']:not([data-disabled]),
+    select:not(:disabled),
+    summary,
+    a[href] {
+        cursor: pointer;
+    }
+
+    button:disabled,
+    [role='button'][aria-disabled='true'],
+    select:disabled {
+        cursor: not-allowed;
+    }
+
     ::selection {
         @apply bg-primary/20 text-foreground;
     }
