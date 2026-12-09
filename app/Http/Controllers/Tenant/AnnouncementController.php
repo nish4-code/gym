@@ -8,6 +8,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Tenant\StoreAnnouncementRequest;
 use App\Http\Requests\Tenant\UpdateAnnouncementRequest;
 use App\Models\Announcement;
+use App\Models\AnnouncementRead;
+use App\Support\AnnouncementNotifier;
 use App\Support\AuditLogger;
 use App\Support\TenantContext;
 use Illuminate\Http\RedirectResponse;
@@ -21,25 +23,38 @@ class AnnouncementController extends Controller
     {
         $this->authorize('viewAny', Announcement::class);
 
+        $user = $request->user();
+        $canManage = $user->role->canManageAnnouncements();
+
         $announcements = Announcement::query()
             ->with('author')
+            ->when(! $canManage, fn ($query) => $query->forStaff())
             ->orderByDesc('pinned')
             ->latest()
-            ->get()
-            ->map(fn (Announcement $announcement) => [
-                'id' => $announcement->id,
-                'title' => $announcement->title,
-                'body' => $announcement->body,
-                'audience' => $announcement->audience->value,
-                'audience_label' => $announcement->audience->label(),
-                'status' => $announcement->status->value,
-                'status_label' => $announcement->status->label(),
-                'pinned' => $announcement->pinned,
-                'author' => $announcement->author?->name,
-                'published_at' => $announcement->published_at?->toIso8601String(),
-                'expires_at' => $announcement->expires_at?->toIso8601String(),
-                'created_at' => $announcement->created_at->toIso8601String(),
-            ]);
+            ->get();
+
+        $readIds = AnnouncementRead::query()
+            ->where('user_id', $user->id)
+            ->pluck('announcement_id')
+            ->all();
+
+        $announcements = $announcements->map(fn (Announcement $announcement) => [
+            'id' => $announcement->id,
+            'title' => $announcement->title,
+            'body' => $announcement->body,
+            'audience' => $announcement->audience->value,
+            'audience_label' => $announcement->audience->label(),
+            'status' => $announcement->status->value,
+            'status_label' => $announcement->status->label(),
+            'pinned' => $announcement->pinned,
+            'author' => $announcement->author?->name,
+            'is_read' => in_array($announcement->id, $readIds, true),
+            'recipients_count' => $announcement->recipients_count,
+            'last_notified_at' => $announcement->last_notified_at?->toIso8601String(),
+            'published_at' => $announcement->published_at?->toIso8601String(),
+            'expires_at' => $announcement->expires_at?->toIso8601String(),
+            'created_at' => $announcement->created_at->toIso8601String(),
+        ]);
 
         return Inertia::render('tenant/announcements/index', [
             'announcements' => $announcements,
@@ -48,12 +63,16 @@ class AnnouncementController extends Controller
                 'drafts' => $announcements->where('status', AnnouncementStatus::Draft->value)->count(),
                 'archived' => $announcements->where('status', AnnouncementStatus::Archived->value)->count(),
                 'pinned' => $announcements->where('pinned', true)->count(),
+                'unread' => $announcements
+                    ->where('status', AnnouncementStatus::Published->value)
+                    ->where('is_read', false)
+                    ->count(),
             ],
             'audiences' => array_map(fn (AnnouncementAudience $audience) => [
                 'value' => $audience->value,
                 'label' => $audience->label(),
             ], AnnouncementAudience::cases()),
-            'can_manage' => $request->user()->role->canManageAnnouncements(),
+            'can_manage' => $canManage,
         ]);
     }
 
@@ -79,7 +98,13 @@ class AnnouncementController extends Controller
             'audience' => $announcement->audience->value,
         ], TenantContext::get());
 
-        return back()->with('success', $publish ? 'Aviso publicado.' : 'Aviso guardado como borrador.');
+        if ($publish) {
+            $sent = AnnouncementNotifier::deliver($announcement);
+
+            return back()->with('success', "Aviso publicado y enviado a {$sent} destinatarios.");
+        }
+
+        return back()->with('success', 'Aviso guardado como borrador.');
     }
 
     public function update(UpdateAnnouncementRequest $request, Announcement $announcement): RedirectResponse
@@ -110,11 +135,27 @@ class AnnouncementController extends Controller
             'published_at' => $announcement->published_at ?? now(),
         ]);
 
+        $sent = AnnouncementNotifier::deliver($announcement);
+
         AuditLogger::log('announcement.published', $announcement, [
             'title' => $announcement->title,
+            'recipients' => $sent,
         ], TenantContext::get());
 
-        return back()->with('success', 'Aviso publicado.');
+        return back()->with('success', "Aviso publicado y enviado a {$sent} destinatarios.");
+    }
+
+    public function resend(Announcement $announcement): RedirectResponse
+    {
+        $this->authorize('update', $announcement);
+
+        if (! $announcement->isPublished()) {
+            return back()->with('error', 'Publica el aviso antes de reenviarlo.');
+        }
+
+        $sent = AnnouncementNotifier::deliver($announcement);
+
+        return back()->with('success', "Aviso reenviado a {$sent} destinatarios.");
     }
 
     public function archive(Announcement $announcement): RedirectResponse
@@ -143,5 +184,51 @@ class AnnouncementController extends Controller
         $announcement->delete();
 
         return back()->with('success', 'Aviso eliminado.');
+    }
+
+    public function read(Request $request, Announcement $announcement): RedirectResponse
+    {
+        $this->authorize('view', $announcement);
+
+        $user = $request->user();
+
+        if (! $user->role->canManageAnnouncements() && ! $announcement->isVisibleToStaff()) {
+            abort(403);
+        }
+
+        AnnouncementRead::query()->firstOrCreate(
+            [
+                'announcement_id' => $announcement->id,
+                'user_id' => $user->id,
+            ],
+            [
+                'read_at' => now(),
+            ],
+        );
+
+        return back();
+    }
+
+    public function readAll(Request $request): RedirectResponse
+    {
+        $this->authorize('viewAny', Announcement::class);
+
+        $user = $request->user();
+
+        Announcement::query()
+            ->active()
+            ->when(! $user->role->canManageAnnouncements(), fn ($query) => $query->forStaff())
+            ->pluck('id')
+            ->each(fn (string $announcementId) => AnnouncementRead::query()->firstOrCreate(
+                [
+                    'announcement_id' => $announcementId,
+                    'user_id' => $user->id,
+                ],
+                [
+                    'read_at' => now(),
+                ],
+            ));
+
+        return back();
     }
 }

@@ -470,7 +470,7 @@ class DemoTenantSeeder extends Seeder
         $announcements = [
             [
                 'title' => 'Nueva tarifa de invitaciones',
-                'body' => 'A partir del proximo mes las invitaciones de un dia tendran un coste de 8 euros, descontable en la cuota si el invitado se inscribe.',
+                'body' => 'A partir del proximo mes las invitaciones de un dia tendran un coste de 8 soles, descontable en la cuota si el invitado se inscribe.',
                 'audience' => AnnouncementAudience::All->value,
                 'status' => AnnouncementStatus::Published->value,
                 'pinned' => true,

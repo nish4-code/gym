@@ -7,13 +7,14 @@ use App\Enums\MemberStatus;
 use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
 
-class Member extends Model
+class Member extends Authenticatable
 {
-    use BelongsToTenant, HasFactory, HasUuids, SoftDeletes;
+    use BelongsToTenant, HasFactory, HasUuids, Notifiable, SoftDeletes;
 
     protected $fillable = [
         'tenant_id',
@@ -31,6 +32,10 @@ class Member extends Model
         'notes',
         'status',
         'joined_at',
+    ];
+
+    protected $hidden = [
+        'notes',
     ];
 
     protected function casts(): array
@@ -54,6 +59,21 @@ class Member extends Model
             ->where('status', '!=', 'cancelled')
             ->whereDate('ends_on', '>=', now()->toDateString())
             ->orderByDesc('ends_on');
+    }
+
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class);
+    }
+
+    public function accessLogs(): HasMany
+    {
+        return $this->hasMany(AccessLog::class);
+    }
+
+    public function announcementReads(): HasMany
+    {
+        return $this->hasMany(AnnouncementRead::class);
     }
 
     public function currentMembership(): ?Membership

@@ -114,7 +114,10 @@ export default function CashIndex({ session, history, movement_types, can_manage
         }));
         movementForm.post('/app/cash/movements', {
             preserveScroll: true,
-            onSuccess: () => movementForm.setData({ concept: '', amount: '' }),
+            onSuccess: () => {
+                movementForm.reset();
+                setMovementOpen(false);
+            },
         });
     };
 
@@ -135,37 +138,37 @@ export default function CashIndex({ session, history, movement_types, can_manage
 
     return (
         <TenantLayout>
-            <Head title="Caja diaria" />
+            <Head title="Caja de efectivo" />
 
             <PageHeader
                 icon={Wallet}
                 eyebrow="Cobros y facturacion"
-                title="Caja diaria"
-                description="Apertura, movimientos y cierre de caja. Los cobros en efectivo se suman automaticamente al efectivo esperado."
+                title="Caja de efectivo"
+                description="Control del dinero fisico en recepcion por turno: con cuanto efectivo empiezas, entradas y salidas, y arqueo al cerrar el turno."
                 actions={
                     <>
                         <Button variant="outline" asChild>
                             <Link href="/app/invoices">
                                 <Receipt className="size-4" />
-                                Recibos
+                                Ver cobros
                             </Link>
                         </Button>
                         {session && can_manage_cash && (
                             <Button onClick={() => setMovementOpen(true)}>
                                 <Plus className="size-4" />
-                                Nuevo movimiento
+                                Registrar entrada o gasto
                             </Button>
                         )}
                         {session && can_close_cash && (
                             <Button variant="outline" onClick={() => setCloseOpen(true)}>
                                 <Lock className="size-4" />
-                                Cerrar caja
+                                Cerrar turno
                             </Button>
                         )}
                         {!session && can_manage_cash && (
                             <Button onClick={() => setOpenOpen(true)}>
                                 <Banknote className="size-4" />
-                                Abrir caja
+                                Iniciar turno de caja
                             </Button>
                         )}
                     </>
@@ -277,18 +280,20 @@ export default function CashIndex({ session, history, movement_types, can_manage
                         <div className="flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
                             <Wallet className="size-7" />
                         </div>
-                        <h2 className="mt-4 text-lg font-semibold">No hay una caja abierta</h2>
-                        <p className="mt-1 max-w-md text-sm text-muted-foreground">
-                            Abre la caja del dia para registrar cobros en efectivo, entradas y salidas.
+                        <h2 className="mt-4 text-lg font-semibold">La caja esta cerrada</h2>
+                        <p className="mt-1 max-w-lg text-sm text-muted-foreground">
+                            Inicia un turno de caja indicando el dinero en efectivo con el que arrancas en recepcion
+                            (sencillo para vueltos). Todos los pagos en efectivo de membresias se sumaran
+                            automaticamente.
                         </p>
                         {can_manage_cash ? (
                             <Button className="mt-5" onClick={() => setOpenOpen(true)}>
                                 <Banknote className="size-4" />
-                                Abrir caja
+                                Iniciar turno de caja
                             </Button>
                         ) : (
                             <p className="mt-3 text-sm text-muted-foreground">
-                                Solo administradores, gerentes y recepcion pueden abrir la caja.
+                                Solo administradores, gerentes y recepcion pueden iniciar un turno de caja.
                             </p>
                         )}
                     </div>
@@ -300,8 +305,10 @@ export default function CashIndex({ session, history, movement_types, can_manage
             <Dialog open={movementOpen} onOpenChange={setMovementOpen}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Nuevo movimiento</DialogTitle>
-                        <DialogDescription>Registra una entrada o salida de efectivo.</DialogDescription>
+                        <DialogTitle>Registrar entrada o gasto</DialogTitle>
+                        <DialogDescription>
+                            Anota efectivo extra que entra (por ejemplo venta de agua) o sale de caja (gastos menores).
+                        </DialogDescription>
                     </DialogHeader>
                     <form onSubmit={submitMovement} className="space-y-4">
                         <div className="space-y-2">
@@ -333,7 +340,7 @@ export default function CashIndex({ session, history, movement_types, can_manage
                         </div>
 
                         <div className="space-y-2">
-                            <Label htmlFor="movement-amount">Importe (EUR)</Label>
+                            <Label htmlFor="movement-amount">Importe (S/)</Label>
                             <Input
                                 id="movement-amount"
                                 type="number"
@@ -362,12 +369,14 @@ export default function CashIndex({ session, history, movement_types, can_manage
             <Dialog open={openOpen} onOpenChange={setOpenOpen}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Abrir caja</DialogTitle>
-                        <DialogDescription>Indica el efectivo inicial del dia.</DialogDescription>
+                        <DialogTitle>Iniciar turno de caja</DialogTitle>
+                        <DialogDescription>
+                            Indica con cuanto efectivo fisico empiezas en recepcion (por ejemplo S/ 50.00 para vueltos).
+                        </DialogDescription>
                     </DialogHeader>
                     <form onSubmit={submitOpen} className="space-y-4">
                         <div className="space-y-2">
-                            <Label htmlFor="opening">Efectivo inicial (EUR)</Label>
+                            <Label htmlFor="opening">Efectivo inicial (S/)</Label>
                             <Input
                                 id="opening"
                                 type="number"
@@ -406,12 +415,14 @@ export default function CashIndex({ session, history, movement_types, can_manage
             <Dialog open={closeOpen} onOpenChange={setCloseOpen}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Cerrar caja</DialogTitle>
-                        <DialogDescription>Cuenta el efectivo y confirma el cierre del dia.</DialogDescription>
+                        <DialogTitle>Cerrar turno y cuadrar caja</DialogTitle>
+                        <DialogDescription>
+                            Cuenta el efectivo fisico en caja y comparalo con el monto esperado del sistema.
+                        </DialogDescription>
                     </DialogHeader>
                     <form onSubmit={submitClose} className="space-y-4">
                         <div className="space-y-2">
-                            <Label htmlFor="counted">Efectivo contado (EUR)</Label>
+                            <Label htmlFor="counted">Efectivo contado (S/)</Label>
                             <Input
                                 id="counted"
                                 type="number"

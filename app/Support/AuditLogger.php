@@ -10,7 +10,7 @@ class AuditLogger
 {
     public static function log(string $action, ?Model $subject = null, array $metadata = [], ?Tenant $tenant = null): AuditLog
     {
-        $actor = auth('superadmin')->user() ?? auth()->user();
+        $actor = auth('superadmin')->user() ?? auth('member')->user() ?? auth()->user();
 
         return AuditLog::create([
             'tenant_id' => $tenant?->id ?? TenantContext::id(),

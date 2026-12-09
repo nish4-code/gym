@@ -1,12 +1,21 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import {
+    AlertTriangle,
+    ArrowLeft,
     ArrowRight,
     CalendarClock,
+    Check,
+    Clock,
+    CreditCard,
     Download,
     Eye,
+    IdCard,
+    MessageCircle,
     Pencil,
+    Phone,
     Search,
+    UserCheck,
     UserPlus,
     Users,
 } from 'lucide-react';
@@ -25,9 +34,38 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
-import { formatDate } from '@/lib/format';
-import { MemberFields } from './member-fields';
+import { Textarea } from '@/components/ui/textarea';
+import { addDays, formatCurrency, formatDate } from '@/lib/format';
+import { cn } from '@/lib/utils';
+
+const genderOptions = [
+    { value: 'unspecified', label: 'Sin especificar' },
+    { value: 'female', label: 'Femenino' },
+    { value: 'male', label: 'Masculino' },
+    { value: 'other', label: 'Otro' },
+];
+
+const wizardSteps = [
+    { id: 1, label: 'Datos basicos', icon: IdCard },
+    { id: 2, label: 'Membresia', icon: CalendarClock },
+    { id: 3, label: 'Adicionales', icon: Phone },
+];
+
+const stepFieldMap = {
+    1: ['first_name', 'last_name', 'document_type', 'document_number', 'phone', 'email'],
+    2: ['membership_plan_id', 'starts_on', 'status', 'joined_at'],
+    3: ['birthdate', 'gender', 'address', 'emergency_contact_name', 'emergency_contact_phone', 'notes'],
+};
+
+function FieldError({ message }) {
+    if (!message) {
+        return null;
+    }
+
+    return <p className="text-xs text-destructive">{message}</p>;
+}
 
 function Pagination({ links }) {
     if (links.length <= 3) {
@@ -66,6 +104,85 @@ function Pagination({ links }) {
     );
 }
 
+function Stepper({ currentStep, onSelectStep }) {
+    return (
+        <div className="grid grid-cols-3 gap-2 rounded-lg border bg-muted/30 p-1.5">
+            {wizardSteps.map((step) => {
+                const isActive = currentStep === step.id;
+                const isCompleted = currentStep > step.id;
+
+                return (
+                    <button
+                        key={step.id}
+                        type="button"
+                        onClick={() => onSelectStep(step.id)}
+                        className={cn(
+                            'flex items-center justify-center gap-2 rounded-md px-2.5 py-2 text-xs font-medium transition-colors',
+                            isActive
+                                ? 'bg-background text-foreground shadow-xs'
+                                : isCompleted
+                                  ? 'text-foreground hover:bg-background/60'
+                                  : 'text-muted-foreground hover:text-foreground',
+                        )}
+                    >
+                        <span
+                            className={cn(
+                                'flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold',
+                                isActive
+                                    ? 'bg-primary text-primary-foreground'
+                                    : isCompleted
+                                      ? 'bg-primary/15 text-primary'
+                                      : 'bg-muted text-muted-foreground',
+                            )}
+                        >
+                            {isCompleted ? <Check className="size-3" /> : step.id}
+                        </span>
+                        <span className="truncate">{step.label}</span>
+                    </button>
+                );
+            })}
+        </div>
+    );
+}
+
+function formatAttendance(member) {
+    if (!member.last_attended_at) {
+        return 'Sin asistencias';
+    }
+
+    if (member.days_since_attendance === 0) {
+        return 'Hoy';
+    }
+
+    if (member.days_since_attendance === 1) {
+        return 'Ayer';
+    }
+
+    return `Hace ${member.days_since_attendance} dias`;
+}
+
+function buildWhatsappUrl(member) {
+    const digits = (member.phone ?? '').replace(/\D/g, '');
+
+    if (!digits) {
+        return null;
+    }
+
+    const phone = digits.length === 9 ? `51${digits}` : digits;
+
+    let text = `Hola ${member.first_name}, te escribimos del gimnasio para saludarte y saber como vas con tus entrenamientos.`;
+
+    if (member.is_expiring_soon && member.current_membership) {
+        text = `Hola ${member.first_name}, te recordamos que tu plan ${member.current_membership.plan_name} vence el ${formatDate(member.current_membership.ends_on)}. Avísanos si deseas renovarlo a tiempo.`;
+    } else if (!member.current_membership) {
+        text = `Hola ${member.first_name}, notamos que tu membresia no esta vigente. Tenemos planes disponibles para que retomes tus entrenamientos cuando gustes.`;
+    } else if (member.is_absent_3_days) {
+        text = `Hola ${member.first_name}, hace varios dias que no te vemos entrenar. Te esperamos en el gimnasio para retomar tu rutina.`;
+    }
+
+    return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+}
+
 export default function MembersIndex({
     members,
     filters,
@@ -74,12 +191,15 @@ export default function MembersIndex({
     plans,
     today,
     usage,
+    retention,
     can_create,
     can_manage_plans,
 }) {
     const [search, setSearch] = useState(filters.search ?? '');
     const [status, setStatus] = useState(filters.status ?? '');
+    const [segment, setSegment] = useState(filters.segment ?? '');
     const [createOpen, setCreateOpen] = useState(false);
+    const [step, setStep] = useState(1);
     const percent = usage.limit ? Math.min(100, Math.round((usage.total / usage.limit) * 100)) : 0;
 
     const form = useForm({
@@ -101,10 +221,13 @@ export default function MembersIndex({
         starts_on: today,
     });
 
+    const selectedPlan = plans?.find((plan) => plan.id === form.data.membership_plan_id) ?? null;
+
     useEffect(() => {
         setSearch(filters.search ?? '');
         setStatus(filters.status ?? '');
-    }, [filters.search, filters.status]);
+        setSegment(filters.segment ?? '');
+    }, [filters.search, filters.status, filters.segment]);
 
     const applyFilters = (next = {}) => {
         router.get(
@@ -112,6 +235,7 @@ export default function MembersIndex({
             {
                 search: next.search ?? search,
                 status: next.status ?? status,
+                segment: next.segment ?? segment,
             },
             { preserveState: true, replace: true },
         );
@@ -120,34 +244,89 @@ export default function MembersIndex({
     const openCreate = () => {
         form.reset();
         form.clearErrors();
+        setStep(1);
         setCreateOpen(true);
+    };
+
+    const validateStepOne = () => {
+        const missing = {};
+
+        if (!form.data.first_name.trim()) {
+            missing.first_name = 'Ingresa el nombre del cliente.';
+        }
+
+        if (!form.data.last_name.trim()) {
+            missing.last_name = 'Ingresa los apellidos del cliente.';
+        }
+
+        if (!form.data.document_number.trim()) {
+            missing.document_number = 'Ingresa el numero de documento.';
+        }
+
+        if (Object.keys(missing).length > 0) {
+            form.setError(missing);
+            return false;
+        }
+
+        form.clearErrors('first_name', 'last_name', 'document_number');
+        return true;
+    };
+
+    const goToStep = (target) => {
+        if (target > 1 && step === 1 && !validateStepOne()) {
+            return;
+        }
+
+        setStep(target);
     };
 
     const submit = (event) => {
         event.preventDefault();
+
+        if (!validateStepOne()) {
+            setStep(1);
+            return;
+        }
+
+        form.transform((data) => ({
+            ...data,
+            starts_on: data.membership_plan_id ? data.starts_on : null,
+        }));
+
         form.post('/app/members', {
             preserveScroll: true,
             onSuccess: () => {
                 form.reset();
+                setStep(1);
                 setCreateOpen(false);
+            },
+            onError: (errors) => {
+                const keys = Object.keys(errors);
+
+                for (const stepNumber of [1, 2, 3]) {
+                    if (keys.some((key) => stepFieldMap[stepNumber].includes(key))) {
+                        setStep(stepNumber);
+                        break;
+                    }
+                }
             },
         });
     };
 
     return (
         <TenantLayout>
-            <Head title="Socios" />
+            <Head title="Clientes" />
 
             <PageHeader
                 icon={Users}
-                eyebrow="Socios y membresias"
-                title="Socios del gimnasio"
-                description="Altas, datos de contacto, membresias y renovaciones. Cada socio pertenece solo a este gimnasio."
+                eyebrow="Clientes y membresias"
+                title="Clientes del gimnasio"
+                description="Personas inscritas que entrenan en el gimnasio: registro, contacto, membresia activa y renovaciones."
                 actions={
                     <>
                         <Button variant="outline" asChild>
                             <a
-                                href={`/app/members/export?search=${encodeURIComponent(search)}&status=${encodeURIComponent(status)}`}
+                                href={`/app/members/export?search=${encodeURIComponent(search)}&status=${encodeURIComponent(status)}&segment=${encodeURIComponent(segment)}`}
                             >
                                 <Download className="size-4" />
                                 Exportar
@@ -156,15 +335,15 @@ export default function MembersIndex({
                         {can_manage_plans && (
                             <Button variant="outline" asChild>
                                 <Link href="/app/membership-plans">
-                                    <CalendarClock className="size-4" />
-                                    Planes
+                                    <CreditCard className="size-4" />
+                                    Planes y precios
                                 </Link>
                             </Button>
                         )}
                         {can_create ? (
                             <Button onClick={openCreate}>
                                 <UserPlus className="size-4" />
-                                Nuevo socio
+                                Nuevo cliente
                             </Button>
                         ) : (
                             <Button disabled>
@@ -181,22 +360,23 @@ export default function MembersIndex({
                 items={[
                     {
                         icon: Users,
-                        label: 'Socios',
+                        label: 'Total clientes',
                         value: usage.total,
-                        detail: 'Registros activos en el gimnasio',
+                        detail: `${usage.active} activos en el gimnasio`,
                     },
                     {
-                        icon: Users,
-                        label: 'Activos',
-                        value: usage.active,
-                        detail: 'Pueden entrenar',
-                        tone: 'success',
+                        icon: AlertTriangle,
+                        label: '3+ dias sin asistir',
+                        value: retention?.absent_3_days ?? 0,
+                        detail: 'Con plan vigente, gestionar retencion',
+                        tone: (retention?.absent_3_days ?? 0) > 0 ? 'warning' : 'success',
                     },
                     {
-                        icon: CalendarClock,
-                        label: 'Con membresia',
-                        value: members.data.filter((member) => member.current_membership).length,
-                        detail: 'En esta pagina',
+                        icon: Clock,
+                        label: 'Proximos a vencer',
+                        value: retention?.expiring_soon ?? 0,
+                        detail: 'Vencen en los proximos 7 dias',
+                        tone: (retention?.expiring_soon ?? 0) > 0 ? 'warning' : 'success',
                     },
                     {
                         icon: CalendarClock,
@@ -207,6 +387,67 @@ export default function MembersIndex({
                     },
                 ]}
             />
+
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+                {[
+                    { value: '', label: 'Todos', count: usage.total, icon: Users },
+                    {
+                        value: 'absent_3_days',
+                        label: '3+ dias sin asistir',
+                        count: retention?.absent_3_days ?? 0,
+                        icon: AlertTriangle,
+                    },
+                    {
+                        value: 'expiring_soon',
+                        label: 'Proximos a vencer',
+                        count: retention?.expiring_soon ?? 0,
+                        icon: Clock,
+                    },
+                    {
+                        value: 'expired',
+                        label: 'Sin plan vigente',
+                        count: retention?.expired ?? 0,
+                        icon: CalendarClock,
+                    },
+                    {
+                        value: 'active_recent',
+                        label: 'Asistencia reciente',
+                        count: retention?.active_recent ?? 0,
+                        icon: UserCheck,
+                    },
+                ].map((item) => {
+                    const Icon = item.icon;
+                    const active = segment === item.value;
+
+                    return (
+                        <button
+                            key={item.value || 'all'}
+                            type="button"
+                            onClick={() => {
+                                setSegment(item.value);
+                                applyFilters({ segment: item.value });
+                            }}
+                            className={cn(
+                                'inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors',
+                                active
+                                    ? 'border-primary bg-primary/10 text-primary'
+                                    : 'bg-card text-muted-foreground hover:bg-accent hover:text-foreground',
+                            )}
+                        >
+                            <Icon className="size-3.5" />
+                            <span>{item.label}</span>
+                            <span
+                                className={cn(
+                                    'rounded-full px-1.5 py-0.5 text-[11px] font-semibold',
+                                    active ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground',
+                                )}
+                            >
+                                {item.count}
+                            </span>
+                        </button>
+                    );
+                })}
+            </div>
 
             <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3">
                 <form
@@ -220,7 +461,7 @@ export default function MembersIndex({
                     <Input
                         value={search}
                         onChange={(event) => setSearch(event.target.value)}
-                        placeholder="Buscar por nombre, documento o correo"
+                        placeholder="Buscar cliente por nombre, documento o correo"
                         className="pl-9"
                     />
                 </form>
@@ -247,9 +488,9 @@ export default function MembersIndex({
             <div className="mt-4 overflow-hidden rounded-xl border bg-card">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
                     <div>
-                        <p className="text-sm font-semibold">Listado de socios</p>
+                        <p className="text-sm font-semibold">Listado de clientes</p>
                         <p className="mt-0.5 text-xs text-muted-foreground">
-                            {members.total} {members.total === 1 ? 'socio registrado' : 'socios registrados'}.
+                            {members.total} {members.total === 1 ? 'cliente registrado' : 'clientes registrados'}.
                         </p>
                     </div>
                     <Badge variant="outline">{members.per_page} por pagina</Badge>
@@ -258,9 +499,9 @@ export default function MembersIndex({
                 {members.data.length === 0 ? (
                     <div className="p-4">
                         <div className="rounded-lg border border-dashed p-10 text-center">
-                            <p className="text-sm font-medium">No hay socios que coincidan con el filtro.</p>
+                            <p className="text-sm font-medium">No hay clientes que coincidan con el filtro.</p>
                             <p className="mt-1 text-sm text-muted-foreground">
-                                Registra un socio o cambia los filtros de busqueda.
+                                Registra un nuevo cliente o ajusta los filtros de busqueda.
                             </p>
                         </div>
                     </div>
@@ -269,11 +510,11 @@ export default function MembersIndex({
                         <table className="w-full text-sm">
                             <thead>
                                 <tr className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
-                                    <th className="pb-3 pr-4 font-medium">Socio</th>
+                                    <th className="pb-3 pr-4 font-medium">Cliente</th>
                                     <th className="pb-3 pr-4 font-medium">Documento</th>
                                     <th className="pb-3 pr-4 font-medium">Estado</th>
-                                    <th className="pb-3 pr-4 font-medium">Membresia</th>
-                                    <th className="pb-3 pr-4 font-medium">Alta</th>
+                                    <th className="pb-3 pr-4 font-medium">Vigencia del plan</th>
+                                    <th className="pb-3 pr-4 font-medium">Ultima asistencia</th>
                                     <th className="pb-3 text-right font-medium">Acciones</th>
                                 </tr>
                             </thead>
@@ -294,25 +535,61 @@ export default function MembersIndex({
                                         </td>
                                         <td className="py-3 pr-4">
                                             {member.current_membership ? (
-                                                <div>
-                                                    <p className="font-medium">{member.current_membership.plan_name}</p>
+                                                <div className="space-y-1">
+                                                    <div className="flex flex-wrap items-center gap-1.5">
+                                                        <p className="font-medium">
+                                                            {member.current_membership.plan_name}
+                                                        </p>
+                                                        {member.is_expiring_soon && (
+                                                            <Badge variant="warning">
+                                                                {member.current_membership.days_left === 0
+                                                                    ? 'Vence hoy'
+                                                                    : `Vence en ${member.current_membership.days_left}d`}
+                                                            </Badge>
+                                                        )}
+                                                    </div>
                                                     <p className="text-xs text-muted-foreground">
                                                         Vence {formatDate(member.current_membership.ends_on)}
                                                     </p>
                                                 </div>
                                             ) : (
-                                                <span className="text-xs text-muted-foreground">Sin membresia</span>
+                                                <Badge variant="destructive">Sin plan vigente</Badge>
                                             )}
                                         </td>
-                                        <td className="py-3 pr-4 text-muted-foreground">
-                                            {formatDate(member.joined_at)}
+                                        <td className="py-3 pr-4">
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                <span className="text-xs font-medium text-foreground">
+                                                    {formatAttendance(member)}
+                                                </span>
+                                                {member.is_absent_3_days && (
+                                                    <Badge variant="warning">Retencion</Badge>
+                                                )}
+                                            </div>
+                                            <p className="text-xs text-muted-foreground">
+                                                Registro {formatDate(member.joined_at)}
+                                            </p>
                                         </td>
                                         <td className="py-3">
                                             <div className="flex justify-end gap-2">
+                                                {buildWhatsappUrl(member) && (
+                                                    <Button variant="outline" size="icon" asChild>
+                                                        <a
+                                                            href={buildWhatsappUrl(member)}
+                                                            target="_blank"
+                                                            rel="noreferrer"
+                                                            aria-label={`Contactar por WhatsApp a ${member.full_name}`}
+                                                            title="Enviar mensaje por WhatsApp"
+                                                        >
+                                                            <MessageCircle className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                                                        </a>
+                                                    </Button>
+                                                )}
                                                 <Button variant="outline" size="sm" asChild>
                                                     <Link href={`/app/members/${member.id}`}>
                                                         <Eye className="size-3.5" />
-                                                        Ver
+                                                        {member.is_expiring_soon || !member.current_membership
+                                                            ? 'Renovar'
+                                                            : 'Ver'}
                                                     </Link>
                                                 </Button>
                                                 {member.can_update && (
@@ -341,7 +618,7 @@ export default function MembersIndex({
                     <div className="flex items-center gap-2">
                         <CalendarClock className="size-4 text-primary" />
                         <span>
-                            El plan actual permite {usage.limit} socios. Amplia el plan para registrar mas socios.
+                            El plan actual permite {usage.limit} clientes. Amplia el plan para registrar mas clientes.
                         </span>
                     </div>
                     <Button variant="outline" size="sm" asChild>
@@ -354,31 +631,285 @@ export default function MembersIndex({
             )}
 
             <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-                <DialogContent className="sm:max-w-3xl">
+                <DialogContent className="sm:max-w-xl">
                     <DialogHeader>
-                        <DialogTitle>Nuevo socio</DialogTitle>
+                        <DialogTitle>Nuevo cliente</DialogTitle>
                         <DialogDescription>
-                            Registra los datos del socio y, si lo deseas, asigna su primera membresia.
+                            Paso {step} de {wizardSteps.length}: completa los datos esenciales y guarda cuando quieras.
                         </DialogDescription>
                     </DialogHeader>
-                    <form onSubmit={submit} className="space-y-6">
-                        <MemberFields
-                            form={form}
-                            statuses={statuses}
-                            documentTypes={documentTypes}
-                            compact
-                            plans={plans}
-                            today={today}
-                            showMembership
-                        />
-                        <DialogFooter>
-                            <Button type="button" variant="ghost" onClick={() => setCreateOpen(false)}>
-                                Cancelar
-                            </Button>
-                            <Button type="submit" disabled={form.processing}>
-                                <UserPlus className="size-4" />
-                                Registrar socio
-                            </Button>
+
+                    <Stepper currentStep={step} onSelectStep={goToStep} />
+
+                    <form onSubmit={submit} className="space-y-5">
+                        {form.errors.plan && (
+                            <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                                {form.errors.plan}
+                            </div>
+                        )}
+
+                        {step === 1 && (
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="first_name">Nombre *</Label>
+                                    <Input
+                                        id="first_name"
+                                        value={form.data.first_name}
+                                        onChange={(event) => form.setData('first_name', event.target.value)}
+                                        placeholder="Laura"
+                                    />
+                                    <FieldError message={form.errors.first_name} />
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="last_name">Apellidos *</Label>
+                                    <Input
+                                        id="last_name"
+                                        value={form.data.last_name}
+                                        onChange={(event) => form.setData('last_name', event.target.value)}
+                                        placeholder="Sanchez"
+                                    />
+                                    <FieldError message={form.errors.last_name} />
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="document_type">Tipo de documento *</Label>
+                                    <Select
+                                        id="document_type"
+                                        value={form.data.document_type}
+                                        onChange={(event) => form.setData('document_type', event.target.value)}
+                                    >
+                                        {documentTypes.map((type) => (
+                                            <option key={type.value} value={type.value}>
+                                                {type.label}
+                                            </option>
+                                        ))}
+                                    </Select>
+                                    <FieldError message={form.errors.document_type} />
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="document_number">Numero de documento *</Label>
+                                    <Input
+                                        id="document_number"
+                                        value={form.data.document_number}
+                                        onChange={(event) => form.setData('document_number', event.target.value)}
+                                        placeholder="71234567"
+                                    />
+                                    <FieldError message={form.errors.document_number} />
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="phone">Telefono</Label>
+                                    <Input
+                                        id="phone"
+                                        value={form.data.phone}
+                                        onChange={(event) => form.setData('phone', event.target.value)}
+                                        placeholder="999 000 000"
+                                    />
+                                    <FieldError message={form.errors.phone} />
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="email">Correo</Label>
+                                    <Input
+                                        id="email"
+                                        type="email"
+                                        value={form.data.email}
+                                        onChange={(event) => form.setData('email', event.target.value)}
+                                        placeholder="cliente@correo.com"
+                                    />
+                                    <FieldError message={form.errors.email} />
+                                </div>
+                            </div>
+                        )}
+
+                        {step === 2 && (
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <div className="space-y-1.5 sm:col-span-2">
+                                    <Label htmlFor="membership_plan_id">Plan de membresia (opcional)</Label>
+                                    <Select
+                                        id="membership_plan_id"
+                                        value={form.data.membership_plan_id}
+                                        onChange={(event) => form.setData('membership_plan_id', event.target.value)}
+                                    >
+                                        <option value="">Sin membresia inicial</option>
+                                        {(plans ?? []).map((plan) => (
+                                            <option key={plan.id} value={plan.id}>
+                                                {plan.name} - {formatCurrency(plan.price_cents)} / {plan.duration_days}{' '}
+                                                dias
+                                            </option>
+                                        ))}
+                                    </Select>
+                                    <FieldError message={form.errors.membership_plan_id} />
+                                </div>
+
+                                {selectedPlan && (
+                                    <div className="space-y-1.5 sm:col-span-2">
+                                        <Label htmlFor="starts_on">Inicio de membresia</Label>
+                                        <Input
+                                            id="starts_on"
+                                            type="date"
+                                            value={form.data.starts_on}
+                                            onChange={(event) => form.setData('starts_on', event.target.value)}
+                                        />
+                                        <FieldError message={form.errors.starts_on} />
+                                        <p className="text-xs text-muted-foreground">
+                                            Tarifa {formatCurrency(selectedPlan.price_cents)} · Vence aprox.{' '}
+                                            {formatDate(addDays(form.data.starts_on, selectedPlan.duration_days))}
+                                        </p>
+                                    </div>
+                                )}
+
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="status">Estado</Label>
+                                    <Select
+                                        id="status"
+                                        value={form.data.status}
+                                        onChange={(event) => form.setData('status', event.target.value)}
+                                    >
+                                        {statuses.map((option) => (
+                                            <option key={option.value} value={option.value}>
+                                                {option.label}
+                                            </option>
+                                        ))}
+                                    </Select>
+                                    <FieldError message={form.errors.status} />
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="joined_at">Fecha de registro</Label>
+                                    <Input
+                                        id="joined_at"
+                                        type="date"
+                                        value={form.data.joined_at}
+                                        onChange={(event) => form.setData('joined_at', event.target.value)}
+                                    />
+                                    <FieldError message={form.errors.joined_at} />
+                                </div>
+                            </div>
+                        )}
+
+                        {step === 3 && (
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="birthdate">Fecha de nacimiento</Label>
+                                    <Input
+                                        id="birthdate"
+                                        type="date"
+                                        value={form.data.birthdate}
+                                        onChange={(event) => form.setData('birthdate', event.target.value)}
+                                    />
+                                    <FieldError message={form.errors.birthdate} />
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="gender">Genero</Label>
+                                    <Select
+                                        id="gender"
+                                        value={form.data.gender}
+                                        onChange={(event) => form.setData('gender', event.target.value)}
+                                    >
+                                        {genderOptions.map((option) => (
+                                            <option key={option.value} value={option.value}>
+                                                {option.label}
+                                            </option>
+                                        ))}
+                                    </Select>
+                                    <FieldError message={form.errors.gender} />
+                                </div>
+
+                                <div className="space-y-1.5 sm:col-span-2">
+                                    <Label htmlFor="address">Direccion</Label>
+                                    <Input
+                                        id="address"
+                                        value={form.data.address}
+                                        onChange={(event) => form.setData('address', event.target.value)}
+                                        placeholder="Av., calle, distrito"
+                                    />
+                                    <FieldError message={form.errors.address} />
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="emergency_contact_name">Contacto de emergencia</Label>
+                                    <Input
+                                        id="emergency_contact_name"
+                                        value={form.data.emergency_contact_name}
+                                        onChange={(event) => form.setData('emergency_contact_name', event.target.value)}
+                                        placeholder="Nombre y parentesco"
+                                    />
+                                    <FieldError message={form.errors.emergency_contact_name} />
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="emergency_contact_phone">Telefono de emergencia</Label>
+                                    <Input
+                                        id="emergency_contact_phone"
+                                        value={form.data.emergency_contact_phone}
+                                        onChange={(event) =>
+                                            form.setData('emergency_contact_phone', event.target.value)
+                                        }
+                                        placeholder="999 000 000"
+                                    />
+                                    <FieldError message={form.errors.emergency_contact_phone} />
+                                </div>
+
+                                <div className="space-y-1.5 sm:col-span-2">
+                                    <Label htmlFor="notes">Notas internas</Label>
+                                    <Textarea
+                                        id="notes"
+                                        rows={2}
+                                        value={form.data.notes}
+                                        onChange={(event) => form.setData('notes', event.target.value)}
+                                        placeholder="Lesiones, preferencias o avisos relevantes"
+                                    />
+                                    <FieldError message={form.errors.notes} />
+                                </div>
+                            </div>
+                        )}
+
+                        <DialogFooter className="flex-row items-center justify-between gap-2 sm:justify-between">
+                            <div>
+                                {step > 1 ? (
+                                    <Button type="button" variant="outline" onClick={() => setStep(step - 1)}>
+                                        <ArrowLeft className="size-4" />
+                                        Anterior
+                                    </Button>
+                                ) : (
+                                    <Button type="button" variant="ghost" onClick={() => setCreateOpen(false)}>
+                                        Cancelar
+                                    </Button>
+                                )}
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                                {step === 1 && (
+                                    <Button type="button" onClick={() => goToStep(2)}>
+                                        Siguiente
+                                        <ArrowRight className="size-4" />
+                                    </Button>
+                                )}
+
+                                {step === 2 && (
+                                    <>
+                                        <Button type="button" variant="outline" onClick={() => goToStep(3)}>
+                                            Mas datos
+                                            <ArrowRight className="size-4" />
+                                        </Button>
+                                        <Button type="submit" disabled={form.processing}>
+                                            <UserPlus className="size-4" />
+                                            Registrar cliente
+                                        </Button>
+                                    </>
+                                )}
+
+                                {step === 3 && (
+                                    <Button type="submit" disabled={form.processing}>
+                                        <UserPlus className="size-4" />
+                                        Registrar cliente
+                                    </Button>
+                                )}
+                            </div>
                         </DialogFooter>
                     </form>
                 </DialogContent>

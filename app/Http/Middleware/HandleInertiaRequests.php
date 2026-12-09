@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Announcement;
+use App\Models\Member;
 use App\Models\User;
 use App\Support\TenantContext;
 use Illuminate\Http\Request;
@@ -21,6 +23,8 @@ class HandleInertiaRequests extends Middleware
         $tenant = TenantContext::get();
         $currentUser = $request->user();
         $user = $currentUser instanceof User ? $currentUser : null;
+        $member = $request->user('member');
+        $member = $member instanceof Member ? $member : null;
 
         return [
             ...parent::share($request),
@@ -77,8 +81,73 @@ class HandleInertiaRequests extends Middleware
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
             ],
+            'notifications' => fn () => $user ? $this->staffNotifications($user) : null,
+            'portal' => $member ? [
+                'id' => $member->id,
+                'first_name' => $member->first_name,
+                'last_name' => $member->last_name,
+                'full_name' => $member->fullName(),
+                'email' => $member->email,
+                'status_label' => $member->status->label(),
+            ] : null,
+            'portalNotifications' => fn () => $member ? $this->memberNotifications($member) : null,
             'centralDomain' => config('tenancy.central_domain'),
             'availableModules' => config('tenancy.modules'),
+        ];
+    }
+
+    private function staffNotifications(User $user): array
+    {
+        $announcements = Announcement::query()
+            ->forStaff()
+            ->active()
+            ->withExists(['reads as is_read' => fn ($query) => $query->where('user_id', $user->id)])
+            ->orderByDesc('pinned')
+            ->latest('published_at')
+            ->get();
+
+        return [
+            'unread' => $announcements->filter(fn (Announcement $announcement) => ! $announcement->is_read)->count(),
+            'items' => $announcements
+                ->take(6)
+                ->map(fn (Announcement $announcement) => [
+                    'id' => $announcement->id,
+                    'title' => $announcement->title,
+                    'body' => $announcement->body,
+                    'audience_label' => $announcement->audience->label(),
+                    'pinned' => $announcement->pinned,
+                    'is_read' => (bool) $announcement->is_read,
+                    'published_at' => $announcement->published_at?->toIso8601String(),
+                ])
+                ->values()
+                ->all(),
+        ];
+    }
+
+    private function memberNotifications(Member $member): array
+    {
+        $announcements = Announcement::query()
+            ->forMembers()
+            ->active()
+            ->withExists(['reads as is_read' => fn ($query) => $query->where('member_id', $member->id)])
+            ->orderByDesc('pinned')
+            ->latest('published_at')
+            ->get();
+
+        return [
+            'unread' => $announcements->filter(fn (Announcement $announcement) => ! $announcement->is_read)->count(),
+            'items' => $announcements
+                ->take(6)
+                ->map(fn (Announcement $announcement) => [
+                    'id' => $announcement->id,
+                    'title' => $announcement->title,
+                    'body' => $announcement->body,
+                    'pinned' => $announcement->pinned,
+                    'is_read' => (bool) $announcement->is_read,
+                    'published_at' => $announcement->published_at?->toIso8601String(),
+                ])
+                ->values()
+                ->all(),
         ];
     }
 }

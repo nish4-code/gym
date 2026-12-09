@@ -30,7 +30,7 @@ export function PlanFields({ form, bare = false }) {
                     )}
                 </div>
                 <div className="space-y-2">
-                    <Label htmlFor="price">Precio (EUR)</Label>
+                    <Label htmlFor="price">Precio (S/)</Label>
                     <Input
                         id="price"
                         type="number"
@@ -105,7 +105,7 @@ export function PlanFields({ form, bare = false }) {
                 </div>
 
                 <div className="space-y-2">
-                    <Label htmlFor="price">Precio (EUR)</Label>
+                    <Label htmlFor="price">Precio (S/)</Label>
                     <Input
                         id="price"
                         type="number"

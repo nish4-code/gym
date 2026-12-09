@@ -125,7 +125,7 @@ class TenantAccessTest extends TestCase
         $this->assertDatabaseHas('access_logs', [
             'member_id' => $inactive->id,
             'granted' => false,
-            'reason' => 'Socio inactivo',
+            'reason' => 'Cliente inactivo',
         ]);
 
         $this->actingAs($reception)

@@ -1,13 +1,19 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import {
     AlertTriangle,
     ArrowRight,
     Banknote,
     CheckCircle2,
+    CreditCard,
     Eye,
+    Landmark,
+    Plus,
     Receipt,
     Search,
+    Smartphone,
+    Split,
+    Trash2,
     TrendingUp,
     Wallet,
 } from 'lucide-react';
@@ -18,9 +24,28 @@ import { MetricStrip } from '@/components/metric-strip';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { formatCurrency, formatDate } from '@/lib/format';
+import { cn } from '@/lib/utils';
+
+const methodIcons = {
+    cash: Banknote,
+    yape: Smartphone,
+    plin: Smartphone,
+    card: CreditCard,
+    transfer: Landmark,
+    other: Wallet,
+};
 
 function Pagination({ links }) {
     if (links.length <= 3) {
@@ -59,9 +84,332 @@ function Pagination({ links }) {
     );
 }
 
-export default function InvoicesIndex({ invoices, filters, statuses, stats, can_manage, can_manage_cash }) {
+function QuickPayDialog({ invoice, methods, onClose }) {
+    const [mode, setMode] = useState('single');
+    const [singleMethod, setSingleMethod] = useState('cash');
+    const [singleAmount, setSingleAmount] = useState('');
+    const [singleReference, setSingleReference] = useState('');
+    const [mixedLines, setMixedLines] = useState([
+        { method: 'cash', amount: '', reference: '' },
+        { method: 'yape', amount: '', reference: '' },
+    ]);
+    const [localError, setLocalError] = useState('');
+
+    const form = useForm({});
+
+    useEffect(() => {
+        if (!invoice) {
+            return;
+        }
+
+        const fullAmount = (invoice.balance_cents / 100).toFixed(2);
+        setMode('single');
+        setSingleMethod('cash');
+        setSingleAmount(fullAmount);
+        setSingleReference('');
+        setMixedLines([
+            { method: 'cash', amount: '', reference: '' },
+            { method: 'yape', amount: fullAmount, reference: '' },
+        ]);
+        setLocalError('');
+        form.clearErrors();
+    }, [invoice?.id]);
+
+    if (!invoice) {
+        return null;
+    }
+
+    const primaryMethods = methods.filter((item) => item.value !== 'other');
+    const singleCents = Math.round(Number(singleAmount || 0) * 100);
+    const mixedTotalCents = mixedLines.reduce((sum, line) => sum + Math.round(Number(line.amount || 0) * 100), 0);
+    const activeTotalCents = mode === 'mixed' ? mixedTotalCents : singleCents;
+    const remainingCents = invoice.balance_cents - mixedTotalCents;
+
+    const updateLine = (index, field, value) => {
+        setLocalError('');
+        setMixedLines((current) =>
+            current.map((line, itemIndex) => (itemIndex === index ? { ...line, [field]: value } : line)),
+        );
+    };
+
+    const fillRemaining = (index) => {
+        const othersCents = mixedLines.reduce(
+            (sum, line, itemIndex) => (itemIndex === index ? sum : sum + Math.round(Number(line.amount || 0) * 100)),
+            0,
+        );
+        const rest = Math.max(0, invoice.balance_cents - othersCents);
+        updateLine(index, 'amount', (rest / 100).toFixed(2));
+    };
+
+    const addLine = () => {
+        if (mixedLines.length >= 5) {
+            return;
+        }
+
+        setMixedLines((current) => [...current, { method: 'plin', amount: '', reference: '' }]);
+    };
+
+    const removeLine = (index) => {
+        if (mixedLines.length <= 2) {
+            return;
+        }
+
+        setMixedLines((current) => current.filter((_, itemIndex) => itemIndex !== index));
+    };
+
+    const submit = (event) => {
+        event.preventDefault();
+        setLocalError('');
+
+        if (mode === 'single') {
+            if (singleCents <= 0) {
+                setLocalError('Ingresa un monto mayor a 0.');
+                return;
+            }
+
+            if (singleCents > invoice.balance_cents) {
+                setLocalError('El monto supera el saldo pendiente.');
+                return;
+            }
+
+            form.transform(() => ({
+                amount_cents: singleCents,
+                method: singleMethod,
+                reference: singleReference.trim() || null,
+            }));
+        } else {
+            const validLines = mixedLines
+                .map((line) => ({
+                    method: line.method,
+                    amount_cents: Math.round(Number(line.amount || 0) * 100),
+                    reference: line.reference.trim() || null,
+                }))
+                .filter((line) => line.amount_cents > 0);
+
+            if (validLines.length < 2) {
+                setLocalError('En pago mixto ingresa montos en al menos 2 metodos.');
+                return;
+            }
+
+            const total = validLines.reduce((sum, line) => sum + line.amount_cents, 0);
+
+            if (total > invoice.balance_cents) {
+                setLocalError('La suma de los pagos supera el saldo pendiente.');
+                return;
+            }
+
+            form.transform(() => ({
+                payments: validLines,
+            }));
+        }
+
+        form.post(`/app/invoices/${invoice.id}/payments`, {
+            preserveScroll: true,
+            onSuccess: () => onClose(),
+        });
+    };
+
+    const serverError = form.errors.amount_cents || form.errors.payments || form.errors.method;
+
+    return (
+        <Dialog open={Boolean(invoice)} onOpenChange={(open) => !open && onClose()}>
+            <DialogContent className="sm:max-w-lg">
+                <DialogHeader>
+                    <DialogTitle>Cobrar a {invoice.member.full_name}</DialogTitle>
+                    <DialogDescription>
+                        {invoice.concept} · Recibo {invoice.number}
+                    </DialogDescription>
+                </DialogHeader>
+
+                <div className="flex items-center justify-between rounded-xl border bg-muted/30 px-4 py-3">
+                    <div>
+                        <p className="text-xs text-muted-foreground">Saldo pendiente</p>
+                        <p className="text-2xl font-bold tracking-tight">{formatCurrency(invoice.balance_cents)}</p>
+                    </div>
+                    <Badge variant="outline">Total {formatCurrency(invoice.amount_cents)}</Badge>
+                </div>
+
+                <form onSubmit={submit} className="space-y-4">
+                    <div className="space-y-2">
+                        <Label>Forma de pago</Label>
+                        <div className="grid grid-cols-3 gap-2">
+                            {primaryMethods.map((item) => {
+                                const Icon = methodIcons[item.value] ?? Wallet;
+                                const active = mode === 'single' && singleMethod === item.value;
+
+                                return (
+                                    <button
+                                        key={item.value}
+                                        type="button"
+                                        onClick={() => {
+                                            setMode('single');
+                                            setSingleMethod(item.value);
+                                            setLocalError('');
+                                        }}
+                                        className={cn(
+                                            'flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2.5 text-xs font-medium transition-colors',
+                                            active
+                                                ? 'border-primary bg-primary/10 text-primary'
+                                                : 'bg-background text-muted-foreground hover:bg-accent hover:text-foreground',
+                                        )}
+                                    >
+                                        <Icon className="size-3.5 shrink-0" />
+                                        <span>{item.label}</span>
+                                    </button>
+                                );
+                            })}
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setMode('mixed');
+                                    setLocalError('');
+                                }}
+                                className={cn(
+                                    'flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2.5 text-xs font-medium transition-colors',
+                                    mode === 'mixed'
+                                        ? 'border-primary bg-primary/10 text-primary'
+                                        : 'bg-background text-muted-foreground hover:bg-accent hover:text-foreground',
+                                )}
+                            >
+                                <Split className="size-3.5 shrink-0" />
+                                <span>Mixto</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    {mode === 'single' ? (
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="quick-amount">Monto a cobrar (S/)</Label>
+                                <Input
+                                    id="quick-amount"
+                                    type="number"
+                                    min="0.01"
+                                    step="0.01"
+                                    value={singleAmount}
+                                    onChange={(event) => {
+                                        setSingleAmount(event.target.value);
+                                        setLocalError('');
+                                    }}
+                                />
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="quick-reference">
+                                    {singleMethod === 'cash' ? 'Referencia (opcional)' : 'Nro. operacion (opcional)'}
+                                </Label>
+                                <Input
+                                    id="quick-reference"
+                                    value={singleReference}
+                                    onChange={(event) => setSingleReference(event.target.value)}
+                                    placeholder={singleMethod === 'yape' || singleMethod === 'plin' ? 'Ej. 482910' : ''}
+                                />
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="space-y-2.5">
+                            {mixedLines.map((line, index) => (
+                                <div key={index} className="flex items-center gap-2">
+                                    <Select
+                                        value={line.method}
+                                        onChange={(event) => updateLine(index, 'method', event.target.value)}
+                                        className="w-36 shrink-0"
+                                    >
+                                        {methods.map((item) => (
+                                            <option key={item.value} value={item.value}>
+                                                {item.label}
+                                            </option>
+                                        ))}
+                                    </Select>
+                                    <Input
+                                        type="number"
+                                        min="0"
+                                        step="0.01"
+                                        placeholder="0.00"
+                                        value={line.amount}
+                                        onChange={(event) => updateLine(index, 'amount', event.target.value)}
+                                        className="flex-1"
+                                    />
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => fillRemaining(index)}
+                                        className="shrink-0 text-xs"
+                                    >
+                                        Resto
+                                    </Button>
+                                    {mixedLines.length > 2 && (
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            onClick={() => removeLine(index)}
+                                            aria-label="Quitar metodo"
+                                        >
+                                            <Trash2 className="size-3.5" />
+                                        </Button>
+                                    )}
+                                </div>
+                            ))}
+
+                            <div className="flex items-center justify-between pt-1 text-xs">
+                                {mixedLines.length < 5 ? (
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={addLine}
+                                        className="h-7 px-2 text-xs"
+                                    >
+                                        <Plus className="size-3.5" />
+                                        Agregar metodo
+                                    </Button>
+                                ) : (
+                                    <span />
+                                )}
+                                <span
+                                    className={cn(
+                                        'font-medium',
+                                        remainingCents < 0
+                                            ? 'text-destructive'
+                                            : remainingCents === 0
+                                              ? 'text-emerald-600 dark:text-emerald-400'
+                                              : 'text-muted-foreground',
+                                    )}
+                                >
+                                    {remainingCents === 0
+                                        ? 'Monto completo'
+                                        : remainingCents > 0
+                                          ? `Falta ${formatCurrency(remainingCents)}`
+                                          : `Excede por ${formatCurrency(Math.abs(remainingCents))}`}
+                                </span>
+                            </div>
+                        </div>
+                    )}
+
+                    {(localError || serverError) && (
+                        <p className="text-xs text-destructive">{localError || serverError}</p>
+                    )}
+
+                    <DialogFooter className="gap-2">
+                        <Button type="button" variant="ghost" onClick={onClose}>
+                            Cancelar
+                        </Button>
+                        <Button type="submit" disabled={form.processing || activeTotalCents <= 0}>
+                            <Banknote className="size-4" />
+                            Confirmar cobro {activeTotalCents > 0 ? formatCurrency(activeTotalCents) : ''}
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+export default function InvoicesIndex({ invoices, filters, statuses, methods, stats, can_manage, can_manage_cash }) {
     const [search, setSearch] = useState(filters.search ?? '');
     const [status, setStatus] = useState(filters.status ?? '');
+    const [payingInvoice, setPayingInvoice] = useState(null);
 
     useEffect(() => {
         setSearch(filters.search ?? '');
@@ -82,27 +430,27 @@ export default function InvoicesIndex({ invoices, filters, statuses, stats, can_
 
     return (
         <TenantLayout>
-            <Head title="Recibos" />
+            <Head title="Cobros y recibos" />
 
             <PageHeader
                 icon={Receipt}
                 eyebrow="Cobros y facturacion"
-                title="Recibos del gimnasio"
-                description="Cada membresia genera un recibo. Registra cobros, controla la morosidad y consulta la caja diaria."
+                title="Cobros y recibos"
+                description="Cobra en un clic con Efectivo, Yape, Plin, Tarjeta o pago mixto. Los cobros en efectivo se suman a la caja abierta."
                 actions={
                     <>
                         {can_manage_cash && (
                             <Button variant="outline" asChild>
                                 <Link href="/app/cash">
                                     <Wallet className="size-4" />
-                                    Caja diaria
+                                    Caja de efectivo
                                 </Link>
                             </Button>
                         )}
                         <Button variant="outline" asChild>
                             <Link href="/app/members">
                                 <ArrowRight className="size-4" />
-                                Socios
+                                Ver clientes
                             </Link>
                         </Button>
                     </>
@@ -153,7 +501,7 @@ export default function InvoicesIndex({ invoices, filters, statuses, stats, can_
                     <Input
                         value={search}
                         onChange={(event) => setSearch(event.target.value)}
-                        placeholder="Buscar por recibo, socio o documento"
+                        placeholder="Buscar por recibo, cliente o documento"
                         className="pl-9"
                     />
                 </form>
@@ -177,7 +525,7 @@ export default function InvoicesIndex({ invoices, filters, statuses, stats, can_
                 </Button>
                 {filters.member_id && (
                     <Badge variant="outline" className="gap-2">
-                        Socio: {filters.member_name ?? 'seleccionado'}
+                        Cliente: {filters.member_name ?? 'seleccionado'}
                         <Link href="/app/invoices" className="text-primary">
                             Quitar
                         </Link>
@@ -210,7 +558,7 @@ export default function InvoicesIndex({ invoices, filters, statuses, stats, can_
                             <thead>
                                 <tr className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
                                     <th className="pb-3 pr-4 font-medium">Recibo</th>
-                                    <th className="pb-3 pr-4 font-medium">Socio</th>
+                                    <th className="pb-3 pr-4 font-medium">Cliente</th>
                                     <th className="pb-3 pr-4 font-medium">Concepto</th>
                                     <th className="pb-3 pr-4 font-medium">Vence</th>
                                     <th className="pb-3 pr-4 font-medium">Importe</th>
@@ -252,11 +600,19 @@ export default function InvoicesIndex({ invoices, filters, statuses, stats, can_
                                             />
                                         </td>
                                         <td className="py-3">
-                                            <div className="flex justify-end">
+                                            <div className="flex justify-end gap-2">
+                                                {can_manage &&
+                                                    invoice.balance_cents > 0 &&
+                                                    invoice.status !== 'cancelled' && (
+                                                        <Button size="sm" onClick={() => setPayingInvoice(invoice)}>
+                                                            <Banknote className="size-3.5" />
+                                                            Cobrar
+                                                        </Button>
+                                                    )}
                                                 <Button variant="outline" size="sm" asChild>
                                                     <Link href={`/app/invoices/${invoice.id}`}>
                                                         <Eye className="size-3.5" />
-                                                        Ver
+                                                        Detalle
                                                     </Link>
                                                 </Button>
                                             </div>
@@ -278,10 +634,16 @@ export default function InvoicesIndex({ invoices, filters, statuses, stats, can_
                     <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                     <span>
                         Los recibos se emiten automaticamente al asignar una membresia. Los cobros en efectivo se suman
-                        a la caja diaria abierta.
+                        a la caja de efectivo abierta.
                     </span>
                 </div>
             )}
+
+            <QuickPayDialog
+                invoice={payingInvoice}
+                methods={methods ?? []}
+                onClose={() => setPayingInvoice(null)}
+            />
         </TenantLayout>
     );
 }

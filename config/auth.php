@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Member;
 use App\Models\SuperAdmin;
 use App\Models\User;
 
@@ -18,6 +19,10 @@ return [
             'driver' => 'session',
             'provider' => 'superadmins',
         ],
+        'member' => [
+            'driver' => 'session',
+            'provider' => 'members',
+        ],
     ],
 
     'providers' => [
@@ -28,6 +33,10 @@ return [
         'superadmins' => [
             'driver' => 'eloquent',
             'model' => SuperAdmin::class,
+        ],
+        'members' => [
+            'driver' => 'eloquent',
+            'model' => Member::class,
         ],
     ],
 

@@ -26,6 +26,8 @@ class AccessController extends Controller
 
         $date = $request->date('date') ?? now();
         $day = Carbon::parse($date)->startOfDay();
+        $todayStart = now()->startOfDay();
+        $todayEnd = now()->endOfDay();
         $search = $request->string('search')->toString();
 
         $logs = AccessLog::query()
@@ -53,11 +55,25 @@ class AccessController extends Controller
             ->latest('checked_in_at')
             ->first();
 
+        $todayLatestByMember = AccessLog::query()
+            ->whereBetween('checked_in_at', [$todayStart->toDateTimeString(), $todayEnd->toDateTimeString()])
+            ->where('granted', true)
+            ->orderByDesc('checked_in_at')
+            ->get()
+            ->unique('member_id')
+            ->keyBy('member_id');
+
+        $insideMemberIds = $todayLatestByMember
+            ->filter(fn (AccessLog $log) => $log->direction === AccessDirection::In)
+            ->keys()
+            ->all();
+
+        $todayString = now()->toDateString();
+
         $members = Member::query()
-            ->where('status', 'active')
-            ->whereHas('memberships', fn ($query) => $query
+            ->withExists(['memberships as has_active_membership' => fn ($query) => $query
                 ->where('status', '!=', 'cancelled')
-                ->whereDate('ends_on', '>=', now()->toDateString()))
+                ->whereDate('ends_on', '>=', $todayString)])
             ->orderBy('last_name')
             ->orderBy('first_name')
             ->get()
@@ -65,6 +81,10 @@ class AccessController extends Controller
                 'id' => $member->id,
                 'full_name' => $member->fullName(),
                 'document_number' => $member->document_number,
+                'is_active' => $member->isActive(),
+                'has_active_membership' => (bool) $member->has_active_membership,
+                'is_inside' => in_array($member->id, $insideMemberIds, true),
+                'qr_code' => 'PULSO:'.$member->document_number,
             ]);
 
         $sessions = TenantContext::get()?->hasModule('classes')
@@ -119,6 +139,7 @@ class AccessController extends Controller
                 'denied' => $denied,
                 'total' => $granted + $denied,
                 'unique_members' => (clone $dayQuery)->distinct()->count('member_id'),
+                'inside_count' => count($insideMemberIds),
                 'last_entry' => $lastEntry?->checked_in_at?->toIso8601String(),
             ],
             'can_manage_access' => $request->user()->can('create', AccessLog::class),
@@ -130,8 +151,18 @@ class AccessController extends Controller
     public function store(StoreAccessLogRequest $request): RedirectResponse
     {
         $data = $request->validated();
-        $member = Member::findOrFail($data['member_id']);
-        $direction = AccessDirection::from($data['direction']);
+        $member = $this->resolveMember($data);
+
+        if (! $member) {
+            return back()->withErrors([
+                'code' => 'No se encontro ningun cliente con ese codigo QR o documento.',
+            ]);
+        }
+
+        $direction = $data['direction'] === 'auto'
+            ? $this->inferDirection($member)
+            : AccessDirection::from($data['direction']);
+
         $membership = $member->currentMembership();
 
         $granted = true;
@@ -140,7 +171,7 @@ class AccessController extends Controller
         if ($direction === AccessDirection::In) {
             if (! $member->isActive()) {
                 $granted = false;
-                $reason = 'Socio inactivo';
+                $reason = 'Cliente inactivo';
             } elseif (! $membership) {
                 $granted = false;
                 $reason = 'Sin membresia vigente';
@@ -167,11 +198,48 @@ class AccessController extends Controller
         ], TenantContext::get());
 
         if (! $granted) {
-            return back()->with('error', "Acceso denegado: {$reason}.");
+            return back()->with('error', "Ingreso denegado ({$member->fullName()}): {$reason}.");
         }
 
         $label = $direction === AccessDirection::In ? 'Entrada' : 'Salida';
 
         return back()->with('success', "{$label} registrada para {$member->fullName()}.");
+    }
+
+    private function resolveMember(array $data): ?Member
+    {
+        if (! empty($data['member_id'])) {
+            return Member::find($data['member_id']);
+        }
+
+        $raw = trim((string) ($data['code'] ?? ''));
+
+        if ($raw === '') {
+            return null;
+        }
+
+        $cleaned = preg_replace('/^PULSO:/i', '', $raw) ?? $raw;
+        $cleaned = trim($cleaned);
+
+        return Member::query()
+            ->where('document_number', $cleaned)
+            ->orWhere('id', $cleaned)
+            ->first();
+    }
+
+    private function inferDirection(Member $member): AccessDirection
+    {
+        $lastToday = AccessLog::query()
+            ->where('member_id', $member->id)
+            ->where('granted', true)
+            ->whereBetween('checked_in_at', [now()->startOfDay()->toDateTimeString(), now()->endOfDay()->toDateTimeString()])
+            ->latest('checked_in_at')
+            ->first();
+
+        if ($lastToday && $lastToday->direction === AccessDirection::In) {
+            return AccessDirection::Out;
+        }
+
+        return AccessDirection::In;
     }
 }

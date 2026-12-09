@@ -334,7 +334,7 @@ export default function InvoiceShow({ invoice, payments, methods, can_manage, ca
                     </DialogHeader>
                     <form onSubmit={submitPayment} className="space-y-4">
                         <div className="space-y-2">
-                            <Label htmlFor="amount">Importe (EUR)</Label>
+                            <Label htmlFor="amount">Importe (S/)</Label>
                             <Input
                                 id="amount"
                                 type="number"

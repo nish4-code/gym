@@ -43,9 +43,11 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->redirectGuestsTo(
-            fn (Request $request) => $request->is('central') || $request->is('central/*')
-                ? '/central/login'
-                : '/login',
+            fn (Request $request) => match (true) {
+                $request->is('central'), $request->is('central/*') => '/central/login',
+                $request->is('portal'), $request->is('portal/*') => '/portal/login',
+                default => '/login',
+            },
         );
     })
     ->withExceptions(function (Exceptions $exceptions): void {

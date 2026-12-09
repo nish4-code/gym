@@ -22,16 +22,18 @@ class StoreAccessLogRequest extends FormRequest
 
         return [
             'member_id' => [
-                'required',
+                'nullable',
+                'required_without:code',
                 Rule::exists('members', 'id')
                     ->where(fn ($query) => $query->where('tenant_id', $tenantId)->whereNull('deleted_at')),
             ],
+            'code' => ['nullable', 'required_without:member_id', 'string', 'max:120'],
             'class_session_id' => [
                 'nullable',
                 Rule::exists('class_sessions', 'id')
                     ->where(fn ($query) => $query->where('tenant_id', $tenantId)),
             ],
-            'direction' => ['required', Rule::in(AccessDirection::values())],
+            'direction' => ['required', Rule::in([...AccessDirection::values(), 'auto'])],
             'method' => ['required', Rule::in(AccessMethod::values())],
             'notes' => ['nullable', 'string', 'max:500'],
         ];

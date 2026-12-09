@@ -75,6 +75,7 @@ class InvoiceController extends Controller
                 'member_name' => $selectedMember?->fullName(),
             ],
             'statuses' => $this->statusOptions(),
+            'methods' => $this->methodOptions(),
             'stats' => [
                 'pending_cents' => (int) $pending->sum('amount_cents'),
                 'pending_count' => $pending->count(),

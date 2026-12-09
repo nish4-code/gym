@@ -28,7 +28,7 @@ class MembershipController extends Controller
             'member_id' => $member->id,
             'membership_plan_id' => $plan->id,
             'starts_on' => $startsOn->toDateString(),
-            'ends_on' => $startsOn->copy()->addDays($plan->duration_days - 1)->toDateString(),
+            'ends_on' => $startsOn->copy()->addDays($plan->duration_days)->toDateString(),
             'status' => MembershipStatus::Active->value,
             'price_cents' => $plan->price_cents,
             'notes' => $data['notes'] ?? null,

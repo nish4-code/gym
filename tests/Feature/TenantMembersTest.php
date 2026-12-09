@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AccessLog;
 use App\Models\Member;
 use App\Models\Membership;
 use App\Models\MembershipPlan;
@@ -82,7 +83,7 @@ class TenantMembersTest extends TestCase
         $membership = Membership::where('member_id', $member->id)->firstOrFail();
 
         $this->assertSame($startsOn, $membership->starts_on->toDateString());
-        $this->assertSame(now()->addDays(29)->toDateString(), $membership->ends_on->toDateString());
+        $this->assertSame(now()->addDays(30)->toDateString(), $membership->ends_on->toDateString());
         $this->assertSame(4500, $membership->price_cents);
 
         $this->assertDatabaseHas('audit_logs', ['action' => 'member.created', 'tenant_id' => $tenant->id]);
@@ -326,6 +327,95 @@ class TenantMembersTest extends TestCase
             'status' => 'active',
             'joined_at' => now()->toDateString(),
         ];
+    }
+
+    public function test_members_can_be_filtered_by_recent_attendance_and_plan_validity(): void
+    {
+        $tenant = $this->tenant();
+        $reception = $this->user($tenant, 'reception');
+        $plan = $this->membershipPlan($tenant);
+
+        $absentMember = $this->member($tenant, [
+            'first_name' => 'Ausente',
+            'document_number' => '70000001',
+            'joined_at' => now()->subDays(20)->toDateString(),
+        ]);
+        $this->membership($tenant, $absentMember, $plan, [
+            'starts_on' => now()->subDays(10)->toDateString(),
+            'ends_on' => now()->addDays(20)->toDateString(),
+        ]);
+        AccessLog::create([
+            'tenant_id' => $tenant->id,
+            'member_id' => $absentMember->id,
+            'registered_by' => $reception->id,
+            'direction' => 'in',
+            'method' => 'qr',
+            'granted' => true,
+            'checked_in_at' => now()->subDays(4),
+        ]);
+
+        $expiringMember = $this->member($tenant, [
+            'first_name' => 'PorVencer',
+            'document_number' => '70000002',
+            'joined_at' => now()->subDays(25)->toDateString(),
+        ]);
+        $this->membership($tenant, $expiringMember, $plan, [
+            'starts_on' => now()->subDays(25)->toDateString(),
+            'ends_on' => now()->addDays(4)->toDateString(),
+        ]);
+        AccessLog::create([
+            'tenant_id' => $tenant->id,
+            'member_id' => $expiringMember->id,
+            'registered_by' => $reception->id,
+            'direction' => 'in',
+            'method' => 'qr',
+            'granted' => true,
+            'checked_in_at' => now()->subHours(2),
+        ]);
+
+        $expiredMember = $this->member($tenant, [
+            'first_name' => 'Vencido',
+            'document_number' => '70000003',
+            'joined_at' => now()->subDays(40)->toDateString(),
+        ]);
+        $this->membership($tenant, $expiredMember, $plan, [
+            'starts_on' => now()->subDays(40)->toDateString(),
+            'ends_on' => now()->subDays(10)->toDateString(),
+        ]);
+
+        $this->actingAs($reception)
+            ->get('http://demo.localhost/app/members?segment=absent_3_days')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('retention.absent_3_days', 1)
+                ->where('retention.expiring_soon', 1)
+                ->where('retention.expired', 1)
+                ->where('retention.active_recent', 1)
+                ->has('members.data', 1)
+                ->where('members.data.0.id', $absentMember->id)
+                ->where('members.data.0.is_absent_3_days', true));
+
+        $this->actingAs($reception)
+            ->get('http://demo.localhost/app/members?segment=expiring_soon')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('members.data', 1)
+                ->where('members.data.0.id', $expiringMember->id)
+                ->where('members.data.0.is_expiring_soon', true));
+
+        $this->actingAs($reception)
+            ->get('http://demo.localhost/app/members?segment=expired')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('members.data', 1)
+                ->where('members.data.0.id', $expiredMember->id));
+
+        $this->actingAs($reception)
+            ->get('http://demo.localhost/app/members?segment=active_recent')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('members.data', 1)
+                ->where('members.data.0.id', $expiringMember->id));
     }
 
     private function plan(array $attributes = []): Plan

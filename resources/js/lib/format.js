@@ -1,7 +1,7 @@
 export function formatCurrency(cents) {
-    return new Intl.NumberFormat('es-ES', {
+    return new Intl.NumberFormat('es-PE', {
         style: 'currency',
-        currency: 'EUR',
+        currency: 'PEN',
     }).format((cents ?? 0) / 100);
 }
 
@@ -12,7 +12,7 @@ export function formatDate(value) {
 
     const normalized = value.length > 10 ? value.slice(0, 10) : value;
 
-    return new Date(`${normalized}T00:00:00`).toLocaleDateString('es-ES');
+    return new Date(`${normalized}T00:00:00`).toLocaleDateString('es-PE');
 }
 
 export function addDays(value, days) {
@@ -31,7 +31,7 @@ export function formatDateTime(value) {
         return 'Sin fecha';
     }
 
-    return new Date(value).toLocaleString('es-ES', {
+    return new Date(value).toLocaleString('es-PE', {
         dateStyle: 'short',
         timeStyle: 'short',
     });

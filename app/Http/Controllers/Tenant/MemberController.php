@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Tenant;
 
+use App\Enums\AccessDirection;
 use App\Enums\DocumentType;
 use App\Enums\MembershipStatus;
 use App\Enums\MemberStatus;
@@ -31,36 +32,37 @@ class MemberController extends Controller
 
         $search = $request->string('search')->toString();
         $status = $request->string('status')->toString();
+        $segment = $request->string('segment')->toString();
 
-        $members = Member::query()
+        $members = $this->filteredMembersQuery($search, $status, $segment)
             ->with(['activeMemberships.plan'])
-            ->when($search, function ($query) use ($search) {
-                $query->where(function ($query) use ($search) {
-                    $query->where('first_name', 'like', "%{$search}%")
-                        ->orWhere('last_name', 'like', "%{$search}%")
-                        ->orWhere('document_number', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%");
-                });
-            })
-            ->when($status, fn ($query) => $query->where('status', $status))
+            ->withMax(
+                ['accessLogs as last_attended_at' => fn ($query) => $query
+                    ->where('granted', true)
+                    ->where('direction', AccessDirection::In->value)],
+                'checked_in_at',
+            )
             ->orderBy('last_name')
             ->orderBy('first_name')
             ->paginate(15)
             ->withQueryString();
 
         $usage = $this->usage();
+        $retention = $this->retentionStats();
 
         return Inertia::render('tenant/members/index', [
             'members' => $members->through(fn (Member $member) => $this->summary($member, $request->user())),
             'filters' => [
                 'search' => $search,
                 'status' => $status,
+                'segment' => $segment,
             ],
             'statuses' => $this->statusOptions(),
             'documentTypes' => $this->documentTypeOptions(),
             'plans' => $this->planOptions(),
             'today' => now()->toDateString(),
             'usage' => $usage,
+            'retention' => $retention,
             'can_create' => $request->user()->can('create', Member::class) && $usage['can_add'],
             'can_manage_plans' => $request->user()->can('viewAny', MembershipPlan::class),
         ]);
@@ -72,17 +74,9 @@ class MemberController extends Controller
 
         $search = $request->string('search')->toString();
         $status = $request->string('status')->toString();
+        $segment = $request->string('segment')->toString();
 
-        $members = Member::query()
-            ->when($search, function ($query) use ($search) {
-                $query->where(function ($query) use ($search) {
-                    $query->where('first_name', 'like', "%{$search}%")
-                        ->orWhere('last_name', 'like', "%{$search}%")
-                        ->orWhere('document_number', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%");
-                });
-            })
-            ->when($status, fn ($query) => $query->where('status', $status))
+        $members = $this->filteredMembersQuery($search, $status, $segment)
             ->orderBy('last_name')
             ->orderBy('first_name')
             ->get();
@@ -91,6 +85,7 @@ class MemberController extends Controller
             'count' => $members->count(),
             'search' => $search,
             'status' => $status,
+            'segment' => $segment,
         ], TenantContext::get());
 
         return response()->streamDownload(function () use ($members) {
@@ -276,7 +271,7 @@ class MemberController extends Controller
             'member_id' => $member->id,
             'membership_plan_id' => $plan->id,
             'starts_on' => $startsOn->toDateString(),
-            'ends_on' => $startsOn->copy()->addDays($plan->duration_days - 1)->toDateString(),
+            'ends_on' => $startsOn->copy()->addDays($plan->duration_days)->toDateString(),
             'status' => MembershipStatus::Active->value,
             'price_cents' => $plan->price_cents,
             'notes' => $notes,
@@ -304,6 +299,21 @@ class MemberController extends Controller
             ? $member->activeMemberships->first()
             : $member->currentMembership();
 
+        $lastAttendedAt = $member->getAttribute('last_attended_at')
+            ? Carbon::parse($member->getAttribute('last_attended_at'))
+            : null;
+        $daysSinceAttendance = $lastAttendedAt
+            ? (int) $lastAttendedAt->copy()->startOfDay()->diffInDays(now()->startOfDay())
+            : null;
+        $joinedDaysAgo = $member->joined_at
+            ? (int) $member->joined_at->copy()->startOfDay()->diffInDays(now()->startOfDay())
+            : 0;
+        $isAbsentThreeDays = $member->isActive()
+            && $current !== null
+            && (($daysSinceAttendance !== null && $daysSinceAttendance >= 3)
+                || ($daysSinceAttendance === null && $joinedDaysAgo >= 3));
+        $isExpiringSoon = $current !== null && $current->daysLeft() <= 7;
+
         return [
             'id' => $member->id,
             'first_name' => $member->first_name,
@@ -317,9 +327,78 @@ class MemberController extends Controller
             'status' => $member->status->value,
             'status_label' => $member->status->label(),
             'joined_at' => $member->joined_at?->toDateString(),
+            'last_attended_at' => $lastAttendedAt?->toIso8601String(),
+            'days_since_attendance' => $daysSinceAttendance,
+            'is_absent_3_days' => $isAbsentThreeDays,
+            'is_expiring_soon' => $isExpiringSoon,
             'current_membership' => $current ? $this->membershipData($current) : null,
             'can_update' => $actor->can('update', $member),
             'can_delete' => $actor->can('delete', $member),
+        ];
+    }
+
+    private function filteredMembersQuery(string $search, string $status, string $segment)
+    {
+        $today = now()->toDateString();
+        $expiringLimit = now()->addDays(7)->toDateString();
+        $recentCutoff = now()->subDays(2)->startOfDay()->toDateTimeString();
+        $threeDaysAgoDate = now()->subDays(3)->toDateString();
+
+        return Member::query()
+            ->when($search, function ($query) use ($search) {
+                $query->where(function ($query) use ($search) {
+                    $query->where('first_name', 'like', "%{$search}%")
+                        ->orWhere('last_name', 'like', "%{$search}%")
+                        ->orWhere('document_number', 'like', "%{$search}%")
+                        ->orWhere('email', 'like', "%{$search}%");
+                });
+            })
+            ->when($status, fn ($query) => $query->where('status', $status))
+            ->when($segment === 'absent_3_days', function ($query) use ($today, $recentCutoff, $threeDaysAgoDate) {
+                $query->where('status', MemberStatus::Active->value)
+                    ->whereHas('memberships', fn ($sub) => $sub
+                        ->where('status', '!=', MembershipStatus::Cancelled->value)
+                        ->whereDate('ends_on', '>=', $today))
+                    ->whereDoesntHave('accessLogs', fn ($sub) => $sub
+                        ->where('granted', true)
+                        ->where('direction', AccessDirection::In->value)
+                        ->where('checked_in_at', '>=', $recentCutoff))
+                    ->where(function ($sub) use ($threeDaysAgoDate) {
+                        $sub->whereHas('accessLogs', fn ($logs) => $logs
+                            ->where('granted', true)
+                            ->where('direction', AccessDirection::In->value))
+                            ->orWhereDate('joined_at', '<=', $threeDaysAgoDate);
+                    });
+            })
+            ->when($segment === 'expiring_soon', function ($query) use ($today, $expiringLimit) {
+                $query->whereHas('memberships', fn ($sub) => $sub
+                    ->where('status', '!=', MembershipStatus::Cancelled->value)
+                    ->whereDate('ends_on', '>=', $today)
+                    ->whereDate('ends_on', '<=', $expiringLimit))
+                    ->whereDoesntHave('memberships', fn ($sub) => $sub
+                        ->where('status', '!=', MembershipStatus::Cancelled->value)
+                        ->whereDate('ends_on', '>', $expiringLimit));
+            })
+            ->when($segment === 'expired', function ($query) use ($today) {
+                $query->whereDoesntHave('memberships', fn ($sub) => $sub
+                    ->where('status', '!=', MembershipStatus::Cancelled->value)
+                    ->whereDate('ends_on', '>=', $today));
+            })
+            ->when($segment === 'active_recent', function ($query) use ($recentCutoff) {
+                $query->whereHas('accessLogs', fn ($sub) => $sub
+                    ->where('granted', true)
+                    ->where('direction', AccessDirection::In->value)
+                    ->where('checked_in_at', '>=', $recentCutoff));
+            });
+    }
+
+    private function retentionStats(): array
+    {
+        return [
+            'absent_3_days' => $this->filteredMembersQuery('', '', 'absent_3_days')->count(),
+            'expiring_soon' => $this->filteredMembersQuery('', '', 'expiring_soon')->count(),
+            'expired' => $this->filteredMembersQuery('', '', 'expired')->count(),
+            'active_recent' => $this->filteredMembersQuery('', '', 'active_recent')->count(),
         ];
     }
 

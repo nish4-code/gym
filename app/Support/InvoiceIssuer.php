@@ -29,7 +29,7 @@ class InvoiceIssuer
             'concept' => 'Membresia '.($membership->plan?->name ?? 'gimnasio'),
             'amount_cents' => $membership->price_cents,
             'issue_date' => $membership->starts_on->toDateString(),
-            'due_date' => $membership->starts_on->toDateString(),
+            'due_date' => $membership->ends_on->toDateString(),
             'status' => InvoiceStatus::Pending->value,
         ]);
 

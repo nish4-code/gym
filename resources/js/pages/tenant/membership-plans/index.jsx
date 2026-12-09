@@ -1,6 +1,6 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
-import { CalendarClock, CreditCard, Layers, Pencil, Plus, Trash2 } from 'lucide-react';
+import { CalendarClock, CreditCard, Layers, Pencil, Plus, Trash2, Users } from 'lucide-react';
 import { TenantLayout } from '@/layouts/tenant-layout';
 import { MetricStrip } from '@/components/metric-strip';
 import { PageHeader } from '@/components/page-header';
@@ -20,8 +20,17 @@ import { PlanFields } from './plan-fields';
 export default function MembershipPlansIndex({ plans, can_create }) {
     const [confirmId, setConfirmId] = useState(null);
     const [createOpen, setCreateOpen] = useState(false);
+    const [editingPlan, setEditingPlan] = useState(null);
 
     const form = useForm({
+        name: '',
+        description: '',
+        price: '',
+        duration_days: '30',
+        is_active: true,
+    });
+
+    const editForm = useForm({
         name: '',
         description: '',
         price: '',
@@ -39,6 +48,18 @@ export default function MembershipPlansIndex({ plans, can_create }) {
         form.reset();
         form.clearErrors();
         setCreateOpen(true);
+    };
+
+    const openEdit = (plan) => {
+        editForm.setData({
+            name: plan.name ?? '',
+            description: plan.description ?? '',
+            price: ((plan.price_cents ?? 0) / 100).toFixed(2),
+            duration_days: String(plan.duration_days ?? 30),
+            is_active: Boolean(plan.is_active),
+        });
+        editForm.clearErrors();
+        setEditingPlan(plan);
     };
 
     const submit = (event) => {
@@ -59,6 +80,28 @@ export default function MembershipPlansIndex({ plans, can_create }) {
         });
     };
 
+    const submitEdit = (event) => {
+        event.preventDefault();
+
+        if (!editingPlan) {
+            return;
+        }
+
+        editForm.transform((data) => ({
+            name: data.name,
+            description: data.description,
+            price_cents: Math.round(Number(data.price || 0) * 100),
+            duration_days: Number(data.duration_days || 0),
+            is_active: data.is_active,
+        }));
+        editForm.patch(`/app/membership-plans/${editingPlan.id}`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                setEditingPlan(null);
+            },
+        });
+    };
+
     const remove = (id) => {
         router.delete(`/app/membership-plans/${id}`, {
             preserveScroll: true,
@@ -68,19 +111,19 @@ export default function MembershipPlansIndex({ plans, can_create }) {
 
     return (
         <TenantLayout>
-            <Head title="Planes de membresia" />
+            <Head title="Planes y precios" />
 
             <PageHeader
-                icon={Layers}
-                eyebrow="Membresias"
-                title="Planes de membresia"
-                description="Define los planes que puede contratar un socio. El precio y la duracion se copian a cada membresia al asignarla."
+                icon={CreditCard}
+                eyebrow="Membresias y tarifas"
+                title="Planes y precios"
+                description="Controla los planes y precios que ofrece el gimnasio. El precio y la duracion se aplican automaticamente al asignar una membresia."
                 actions={
                     <>
                         <Button variant="outline" asChild>
                             <Link href="/app/members">
-                                <CalendarClock className="size-4" />
-                                Socios
+                                <Users className="size-4" />
+                                Clientes
                             </Link>
                         </Button>
                         {can_create && (
@@ -122,9 +165,9 @@ export default function MembershipPlansIndex({ plans, can_create }) {
             <div className="mt-4 overflow-hidden rounded-xl border bg-card">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
                     <div>
-                        <p className="text-sm font-semibold">Catalogo de planes</p>
+                        <p className="text-sm font-semibold">Catalogo de planes y tarifas</p>
                         <p className="mt-0.5 text-xs text-muted-foreground">
-                            Los planes inactivos no aparecen en el alta de socios.
+                            Los planes inactivos no aparecen al registrar nuevos clientes.
                         </p>
                     </div>
                     <Badge variant="outline">{plans.length} planes</Badge>
@@ -135,7 +178,7 @@ export default function MembershipPlansIndex({ plans, can_create }) {
                         <div className="rounded-lg border border-dashed p-10 text-center">
                             <p className="text-sm font-medium">Todavia no hay planes de membresia.</p>
                             <p className="mt-1 text-sm text-muted-foreground">
-                                Crea el primero para poder asignar membresias a los socios.
+                                Crea el primero para definir los precios y asignar membresias a los clientes.
                             </p>
                         </div>
                     </div>
@@ -165,7 +208,7 @@ export default function MembershipPlansIndex({ plans, can_create }) {
                                 <div className="grid grid-cols-3 gap-6 text-sm">
                                     <div>
                                         <p className="text-xs text-muted-foreground">Precio</p>
-                                        <p className="font-medium">{formatCurrency(plan.price_cents)}</p>
+                                        <p className="font-semibold text-foreground">{formatCurrency(plan.price_cents)}</p>
                                     </div>
                                     <div>
                                         <p className="text-xs text-muted-foreground">Duracion</p>
@@ -189,11 +232,9 @@ export default function MembershipPlansIndex({ plans, can_create }) {
                                     ) : (
                                         <>
                                             {plan.can_update && (
-                                                <Button variant="outline" size="sm" asChild>
-                                                    <Link href={`/app/membership-plans/${plan.id}/edit`}>
-                                                        <Pencil className="size-3.5" />
-                                                        Editar
-                                                    </Link>
+                                                <Button variant="outline" size="sm" onClick={() => openEdit(plan)}>
+                                                    <Pencil className="size-3.5" />
+                                                    Editar precio
                                                 </Button>
                                             )}
                                             {plan.can_delete && (
@@ -216,11 +257,11 @@ export default function MembershipPlansIndex({ plans, can_create }) {
             </div>
 
             <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-                <DialogContent className="sm:max-w-2xl">
+                <DialogContent className="sm:max-w-xl">
                     <DialogHeader>
                         <DialogTitle>Nuevo plan de membresia</DialogTitle>
                         <DialogDescription>
-                            El plan define el precio y los dias que se suman al asignar una membresia.
+                            Define el precio en soles y los dias que se suman al asignar esta membresia.
                         </DialogDescription>
                     </DialogHeader>
                     <form onSubmit={submit} className="space-y-4">
@@ -231,6 +272,29 @@ export default function MembershipPlansIndex({ plans, can_create }) {
                             </Button>
                             <Button type="submit" disabled={form.processing}>
                                 Crear plan
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={Boolean(editingPlan)} onOpenChange={(open) => !open && setEditingPlan(null)}>
+                <DialogContent className="sm:max-w-xl">
+                    <DialogHeader>
+                        <DialogTitle>Editar plan y precio</DialogTitle>
+                        <DialogDescription>
+                            Ajusta el precio, la duracion o el estado del plan. Las membresias ya emitidas conservan su
+                            tarifa original.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form onSubmit={submitEdit} className="space-y-4">
+                        <PlanFields form={editForm} bare />
+                        <DialogFooter>
+                            <Button type="button" variant="ghost" onClick={() => setEditingPlan(null)}>
+                                Cancelar
+                            </Button>
+                            <Button type="submit" disabled={editForm.processing}>
+                                Guardar cambios
                             </Button>
                         </DialogFooter>
                     </form>

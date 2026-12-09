@@ -4,6 +4,10 @@ use App\Http\Controllers\Central\AuditLogController;
 use App\Http\Controllers\Central\Auth\AuthenticatedSessionController as CentralAuthController;
 use App\Http\Controllers\Central\DashboardController as CentralDashboardController;
 use App\Http\Controllers\Central\TenantController;
+use App\Http\Controllers\Portal\AnnouncementController as PortalAnnouncementController;
+use App\Http\Controllers\Portal\Auth\AuthenticatedSessionController as PortalAuthController;
+use App\Http\Controllers\Portal\DashboardController as PortalDashboardController;
+use App\Http\Controllers\Portal\InvoiceController as PortalInvoiceController;
 use App\Http\Controllers\Tenant\AccessController;
 use App\Http\Controllers\Tenant\AnnouncementController;
 use App\Http\Controllers\Tenant\Auth\AuthenticatedSessionController as TenantAuthController;
@@ -22,6 +26,7 @@ use App\Http\Controllers\Tenant\ReportController;
 use App\Http\Controllers\Tenant\TeamController;
 use App\Http\Middleware\EnsureTenantExists;
 use App\Http\Middleware\EnsureTenantIsActive;
+use App\Http\Middleware\EnsureTenantMember;
 use App\Http\Middleware\EnsureTenantMembership;
 use App\Support\TenantContext;
 use Illuminate\Support\Facades\Route;
@@ -124,6 +129,9 @@ Route::middleware(EnsureTenantExists::class)->group(function () {
             Route::post('/app/announcements', [AnnouncementController::class, 'store'])->name('tenant.announcements.store');
             Route::patch('/app/announcements/{announcement}', [AnnouncementController::class, 'update'])->name('tenant.announcements.update');
             Route::post('/app/announcements/{announcement}/publish', [AnnouncementController::class, 'publish'])->name('tenant.announcements.publish');
+            Route::post('/app/announcements/{announcement}/resend', [AnnouncementController::class, 'resend'])->name('tenant.announcements.resend');
+            Route::post('/app/announcements/{announcement}/read', [AnnouncementController::class, 'read'])->name('tenant.announcements.read');
+            Route::post('/app/announcements/read-all', [AnnouncementController::class, 'readAll'])->name('tenant.announcements.read-all');
             Route::post('/app/announcements/{announcement}/archive', [AnnouncementController::class, 'archive'])->name('tenant.announcements.archive');
             Route::delete('/app/announcements/{announcement}', [AnnouncementController::class, 'destroy'])->name('tenant.announcements.destroy');
         });
@@ -142,6 +150,23 @@ Route::middleware(EnsureTenantExists::class)->group(function () {
         });
     });
 });
+
+Route::middleware(EnsureTenantExists::class)
+    ->prefix('portal')
+    ->name('portal.')
+    ->group(function () {
+        Route::get('login', [PortalAuthController::class, 'create'])->name('login');
+        Route::post('login', [PortalAuthController::class, 'store'])->middleware('throttle:6,1')->name('login.store');
+
+        Route::middleware(['auth:member', EnsureTenantMember::class, EnsureTenantIsActive::class])->group(function () {
+            Route::post('logout', [PortalAuthController::class, 'destroy'])->name('logout');
+            Route::get('/', PortalDashboardController::class)->name('dashboard');
+            Route::get('announcements', [PortalAnnouncementController::class, 'index'])->name('announcements.index');
+            Route::post('announcements/read-all', [PortalAnnouncementController::class, 'readAll'])->name('announcements.read-all');
+            Route::post('announcements/{announcement}/read', [PortalAnnouncementController::class, 'read'])->name('announcements.read');
+            Route::get('invoices', [PortalInvoiceController::class, 'index'])->name('invoices.index');
+        });
+    });
 
 Route::prefix('central')
     ->name('central.')

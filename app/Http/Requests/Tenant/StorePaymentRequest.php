@@ -17,6 +17,16 @@ class StorePaymentRequest extends FormRequest
 
     public function rules(): array
     {
+        if (is_array($this->input('payments'))) {
+            return [
+                'payments' => ['required', 'array', 'min:1', 'max:5'],
+                'payments.*.amount_cents' => ['required', 'integer', 'min:1', 'max:100000000'],
+                'payments.*.method' => ['required', Rule::in(PaymentMethod::values())],
+                'payments.*.reference' => ['nullable', 'string', 'max:100'],
+                'notes' => ['nullable', 'string', 'max:500'],
+            ];
+        }
+
         return [
             'amount_cents' => ['required', 'integer', 'min:1', 'max:100000000'],
             'method' => ['required', Rule::in(PaymentMethod::values())],
@@ -45,7 +55,11 @@ class StorePaymentRequest extends FormRequest
                     return;
                 }
 
-                if ($this->integer('amount_cents') > $invoice->balanceCents()) {
+                $totalCents = is_array($this->input('payments'))
+                    ? (int) collect($this->input('payments'))->sum('amount_cents')
+                    : $this->integer('amount_cents');
+
+                if ($totalCents > $invoice->balanceCents()) {
                     $validator->errors()->add('amount_cents', 'El importe supera el saldo pendiente del recibo.');
                 }
             },
