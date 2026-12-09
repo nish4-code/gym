@@ -21,6 +21,7 @@ class ResolveTenant
     {
         $host = $request->getHost();
         $centralDomain = config('tenancy.central_domain');
+        $tenantBaseDomain = config('tenancy.tenant_base_domain') ?: $centralDomain;
 
         if ($host === $centralDomain || $host === '127.0.0.1') {
             return null;
@@ -32,7 +33,7 @@ class ResolveTenant
             return $byDomain;
         }
 
-        $suffix = '.'.$centralDomain;
+        $suffix = '.'.$tenantBaseDomain;
 
         if (! str_ends_with($host, $suffix)) {
             return null;

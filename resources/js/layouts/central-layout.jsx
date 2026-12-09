@@ -39,15 +39,15 @@ const navigation = [
     {
         label: 'Plataforma',
         items: [
-            { label: 'Panel', href: '/gym', icon: LayoutDashboard, exact: true },
-            { label: 'Clientes', href: '/gym/tenants', icon: Building2 },
+            { label: 'Panel', href: '/central', icon: LayoutDashboard, exact: true },
+            { label: 'Clientes', href: '/central/tenants', icon: Building2 },
         ],
     },
     {
         label: 'Sistema',
         items: [
-            { label: 'Auditoria', href: '/gym/audit', icon: ScrollText },
-            { label: 'Plan de fases', href: '/gym/plan', icon: Layers },
+            { label: 'Auditoria', href: '/central/audit', icon: ScrollText },
+            { label: 'Plan de fases', href: '/central/plan', icon: Layers },
         ],
     },
 ];
@@ -163,7 +163,7 @@ function CentralHeaderSearch() {
     const quickLinks = useMemo(
         () => [
             ...navigation.flatMap((group) => group.items),
-            { label: 'Nuevo cliente', href: '/gym/tenants/create', icon: Users },
+            { label: 'Nuevo cliente', href: '/central/tenants/create', icon: Users },
         ],
         [],
     );
@@ -211,7 +211,7 @@ function CentralHeaderSearch() {
             return;
         }
 
-        router.get('/gym/tenants', { search: trimmed });
+        router.get('/central/tenants', { search: trimmed });
         setOpen(false);
     };
 
@@ -257,7 +257,7 @@ function CentralHeaderSearch() {
                         <button
                             type="button"
                             onClick={() => {
-                                router.get('/gym/tenants', { search: trimmed });
+                                router.get('/central/tenants', { search: trimmed });
                                 setOpen(false);
                             }}
                             className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-accent hover:text-accent-foreground"
@@ -318,7 +318,7 @@ function CentralNotificationsMenu() {
                 </div>
                 <div className="border-t p-1.5">
                     <Button variant="ghost" size="sm" asChild className="w-full justify-center text-xs">
-                        <Link href="/gym/audit">Ver auditoria del sistema</Link>
+                        <Link href="/central/audit">Ver auditoria del sistema</Link>
                     </Button>
                 </div>
             </DropdownMenuContent>
@@ -355,32 +355,32 @@ function CentralUserMenu({ superadmin }) {
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>
                     <DropdownMenuItem asChild>
-                        <Link href="/gym">
+                        <Link href="/central">
                             <LayoutDashboard />
                             Panel central
                         </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                        <Link href="/gym/tenants/create">
+                        <Link href="/central/tenants/create">
                             <Users />
                             Nuevo cliente
                         </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                        <Link href="/gym/audit">
+                        <Link href="/central/audit">
                             <ScrollText />
                             Auditoria
                         </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                        <Link href="/gym/plan">
+                        <Link href="/central/plan">
                             <Layers />
                             Plan de fases
                         </Link>
                     </DropdownMenuItem>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" onSelect={() => router.post('/gym/logout')}>
+                <DropdownMenuItem variant="destructive" onSelect={() => router.post('/central/logout')}>
                     <LogOut />
                     Cerrar sesion
                 </DropdownMenuItem>
@@ -406,11 +406,11 @@ export function CentralLayout({ children }) {
     const flash = props.flash;
     const superadmin = props.auth?.superadmin;
 
-    const section = url.startsWith('/gym/tenants')
+    const section = url.startsWith('/central/tenants')
         ? 'Clientes'
-        : url.startsWith('/gym/audit')
+        : url.startsWith('/central/audit')
           ? 'Auditoria'
-          : url.startsWith('/gym/plan')
+          : url.startsWith('/central/plan')
             ? 'Plan de fases'
             : 'Panel';
 
@@ -506,7 +506,7 @@ export function CentralLayout({ children }) {
 
                     <div className="flex shrink-0 items-center gap-1.5">
                         <Button variant="outline" size="sm" asChild className="hidden gap-2 md:inline-flex">
-                            <Link href="/gym/tenants/create">
+                            <Link href="/central/tenants/create">
                                 <Users className="size-4 text-primary" />
                                 Nuevo cliente
                             </Link>

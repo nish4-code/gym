@@ -44,7 +44,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->redirectGuestsTo(
             fn (Request $request) => match (true) {
-                $request->is('gym'), $request->is('gym/*') => '/gym/login',
+                $request->is('central'), $request->is('central/*') => '/central/login',
                 $request->is('portal'), $request->is('portal/*') => '/portal/login',
                 default => '/login',
             },

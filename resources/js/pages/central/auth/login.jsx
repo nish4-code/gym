@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 export default function CentralLogin() {
-    const { centralDomain } = usePage().props;
+    const { tenantBaseDomain } = usePage().props;
     const form = useForm({
         email: '',
         password: '',
@@ -14,11 +14,11 @@ export default function CentralLogin() {
     });
 
     const port = window.location.port ? `:${window.location.port}` : '';
-    const demoUrl = `${window.location.protocol}//demo.${centralDomain}${port}/login`;
+    const demoUrl = `${window.location.protocol}//demo-gym.${tenantBaseDomain}${port}/login`;
 
     const submit = (event) => {
         event.preventDefault();
-        form.post('/gym/login', {
+        form.post('/central/login', {
             onFinish: () => form.reset('password'),
         });
     };

@@ -33,7 +33,7 @@ export default function CentralDashboard({ stats, tenants, plans, activity, modu
                 description="Crea clientes, asigna planes y controla el estado de cada gimnasio desde un unico contexto."
                 actions={
                     <Button asChild>
-                        <Link href="/gym/tenants/create">
+                        <Link href="/central/tenants/create">
                             <Plus className="size-4" />
                             Nuevo cliente
                         </Link>
@@ -109,7 +109,7 @@ export default function CentralDashboard({ stats, tenants, plans, activity, modu
                             </p>
                         </div>
                         <Button variant="ghost" size="sm" asChild>
-                            <Link href="/gym/tenants">
+                            <Link href="/central/tenants">
                                 Ver todos
                                 <ArrowRight className="size-3.5" />
                             </Link>
@@ -150,7 +150,7 @@ export default function CentralDashboard({ stats, tenants, plans, activity, modu
                                             </td>
                                             <td className="py-3 text-right">
                                                 <Button variant="outline" size="sm" asChild>
-                                                    <Link href={`/gym/tenants/${tenant.id}`}>Abrir</Link>
+                                                    <Link href={`/central/tenants/${tenant.id}`}>Abrir</Link>
                                                 </Button>
                                             </td>
                                         </tr>
@@ -188,7 +188,7 @@ export default function CentralDashboard({ stats, tenants, plans, activity, modu
                             ))
                         )}
                         <Button variant="outline" size="sm" className="w-full" asChild>
-                            <Link href="/gym/audit">
+                            <Link href="/central/audit">
                                 <ScrollText className="size-3.5" />
                                 Ver auditoria
                             </Link>

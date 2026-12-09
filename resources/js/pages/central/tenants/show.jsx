@@ -20,13 +20,13 @@ import { formatCurrency } from '@/lib/format';
 import { tenantUrl } from '@/lib/tenant-url';
 
 export default function TenantShow({ tenant, modules, statuses }) {
-    const { centralDomain } = usePage().props;
+    const { tenantBaseDomain } = usePage().props;
     const moduleForm = useForm({
         modules: tenant.modules ?? [],
     });
 
     const changeStatus = (status) => {
-        router.patch(`/gym/tenants/${tenant.id}/status`, { status }, { preserveScroll: true });
+        router.patch(`/central/tenants/${tenant.id}/status`, { status }, { preserveScroll: true });
     };
 
     const toggleModule = (module) => {
@@ -37,7 +37,7 @@ export default function TenantShow({ tenant, modules, statuses }) {
 
     const saveModules = (event) => {
         event.preventDefault();
-        moduleForm.patch(`/gym/tenants/${tenant.id}/modules`, { preserveScroll: true });
+        moduleForm.patch(`/central/tenants/${tenant.id}/modules`, { preserveScroll: true });
     };
 
     return (
@@ -45,7 +45,7 @@ export default function TenantShow({ tenant, modules, statuses }) {
             <Head title={tenant.name} />
 
             <Button variant="ghost" size="sm" asChild className="mb-4 -ml-2">
-                <Link href="/gym/tenants">
+                <Link href="/central/tenants">
                     <ArrowLeft className="size-4" />
                     Volver a clientes
                 </Link>
@@ -59,7 +59,7 @@ export default function TenantShow({ tenant, modules, statuses }) {
                 meta={<StatusBadge status={tenant.status} />}
                 actions={
                     <Button variant="outline" asChild>
-                        <a href={tenantUrl(tenant.slug, centralDomain, '/login')} target="_blank" rel="noreferrer">
+                        <a href={tenantUrl(tenant.slug, tenantBaseDomain, '/login')} target="_blank" rel="noreferrer">
                             <ExternalLink className="size-4" />
                             Abrir sistema del cliente
                         </a>

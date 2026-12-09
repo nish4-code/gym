@@ -92,6 +92,7 @@ class HandleInertiaRequests extends Middleware
             ] : null,
             'portalNotifications' => fn () => $member ? $this->memberNotifications($member) : null,
             'centralDomain' => config('tenancy.central_domain'),
+            'tenantBaseDomain' => config('tenancy.tenant_base_domain'),
             'availableModules' => config('tenancy.modules'),
         ];
     }

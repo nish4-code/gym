@@ -38,7 +38,7 @@ Route::get('/', function () {
         return redirect(auth()->check() ? '/app' : '/login');
     }
 
-    return redirect(auth('superadmin')->check() ? '/gym' : '/gym/login');
+    return redirect(auth('superadmin')->check() ? '/central' : '/central/login');
 })->name('home');
 
 Route::middleware(EnsureTenantExists::class)->group(function () {
@@ -174,7 +174,7 @@ Route::middleware(EnsureTenantExists::class)
         });
     });
 
-Route::prefix('gym')
+Route::prefix('central')
     ->name('central.')
     ->group(function () {
         Route::middleware('guest:superadmin')->group(function () {

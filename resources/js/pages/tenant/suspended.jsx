@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 export default function TenantSuspended({ tenant }) {
     const { centralDomain } = usePage().props;
     const port = window.location.port ? `:${window.location.port}` : '';
-    const centralUrl = `${window.location.protocol}//${centralDomain}${port}/gym/login`;
+    const centralUrl = `${window.location.protocol}//${centralDomain}${port}/central/login`;
 
     return (
         <>

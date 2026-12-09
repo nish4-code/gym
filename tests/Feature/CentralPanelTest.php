@@ -34,12 +34,12 @@ class CentralPanelTest extends TestCase
             'password' => 'password',
         ]);
 
-        $response = $this->post('/gym/login', [
+        $response = $this->post('/central/login', [
             'email' => 'admin@pulso.test',
             'password' => 'password',
         ]);
 
-        $response->assertRedirect('/gym');
+        $response->assertRedirect('/central');
         $this->assertAuthenticatedAs($admin, 'superadmin');
     }
 
@@ -48,7 +48,7 @@ class CentralPanelTest extends TestCase
         $plan = $this->plan();
         $admin = $this->superAdmin();
 
-        $response = $this->actingAs($admin, 'superadmin')->post('/gym/tenants', [
+        $response = $this->actingAs($admin, 'superadmin')->post('/central/tenants', [
             'name' => 'Gimnasio Norte',
             'slug' => 'gimnasio-norte',
             'domain' => 'norte.localhost',
@@ -82,13 +82,13 @@ class CentralPanelTest extends TestCase
         $tenant = $this->tenant();
         $user = $this->user($tenant);
 
-        $this->actingAs($user)->get('/gym')->assertRedirect('/gym/login');
-        $this->get('http://demo.localhost/gym')->assertNotFound();
+        $this->actingAs($user)->get('/central')->assertRedirect('/central/login');
+        $this->get('http://demo.localhost/central')->assertNotFound();
     }
 
     public function test_central_panel_requires_a_superadmin(): void
     {
-        $this->get('/gym')->assertRedirect('/gym/login');
+        $this->get('/central')->assertRedirect('/central/login');
     }
 
     public function test_suspended_tenant_blocks_access(): void
@@ -192,7 +192,7 @@ class CentralPanelTest extends TestCase
         ]);
 
         $this->actingAs($admin, 'superadmin')
-            ->get('/gym')
+            ->get('/central')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('central/dashboard')
@@ -209,6 +209,29 @@ class CentralPanelTest extends TestCase
                 ->where('moduleAdoption.1.tenants', 1));
 
         $this->assertSame('pending', $tenantB->fresh()->status);
+    }
+
+    public function test_central_subdomain_and_sibling_tenant_subdomain_resolve_independently(): void
+    {
+        config([
+            'tenancy.central_domain' => 'gym.example.com',
+            'tenancy.tenant_base_domain' => 'example.com',
+        ]);
+
+        $admin = $this->superAdmin();
+        $this->tenant([
+            'name' => 'Demo Gym',
+            'slug' => 'demo-gym',
+            'domain' => null,
+        ]);
+
+        $this->get('http://gym.example.com/')->assertRedirect('/central/login');
+        $this->get('http://demo-gym.example.com/')->assertRedirect('/login');
+        $this->get('http://demo-gym.example.com/central')->assertNotFound();
+
+        $this->actingAs($admin, 'superadmin')
+            ->get('http://gym.example.com/central')
+            ->assertOk();
     }
 
     private function plan(): Plan

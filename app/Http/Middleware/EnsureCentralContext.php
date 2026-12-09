@@ -10,7 +10,7 @@ class EnsureCentralContext
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->is('gym') || $request->is('gym/*')) {
+        if ($request->is('central') || $request->is('central/*')) {
             $host = $request->getHost();
             $centralDomain = config('tenancy.central_domain');
 
