@@ -314,9 +314,11 @@ class DemoGymTenantSeeder extends Seeder
             ['session' => 'spinning-yesterday', 'doc' => '70345678', 'status' => BookingStatus::NoShow->value],
             ['session' => 'cross-yesterday', 'doc' => '70456789', 'status' => BookingStatus::Attended->value],
             ['session' => 'cross-yesterday', 'doc' => '70567890', 'status' => BookingStatus::Attended->value],
-            ['session' => 'cross-yesterday', 'doc' => '70678901', 'status' => BookingStatus::Attended->value],
+            ['session' => 'cross-yesterday', 'doc' => '70678901', 'status' => BookingStatus::NoShow->value],
+            ['session' => 'cross-yesterday', 'doc' => '70890123', 'status' => BookingStatus::Cancelled->value],
             ['session' => 'spinning-today', 'doc' => '70123456', 'status' => BookingStatus::Attended->value],
             ['session' => 'spinning-today', 'doc' => '70345678', 'status' => BookingStatus::Attended->value],
+            ['session' => 'spinning-today', 'doc' => '70234567', 'status' => BookingStatus::NoShow->value],
             ['session' => 'spinning-today', 'doc' => '71012345', 'status' => BookingStatus::Booked->value],
             ['session' => 'spinning-today', 'doc' => '71123456', 'status' => BookingStatus::Booked->value],
             ['session' => 'yoga-today', 'doc' => '70567890', 'status' => BookingStatus::Attended->value],
@@ -351,7 +353,7 @@ class DemoGymTenantSeeder extends Seeder
                     'booked_by' => $admin->id,
                     'status' => $data['status'],
                     'booked_at' => $session->starts_at->copy()->subDay(),
-                    'cancelled_at' => null,
+                    'cancelled_at' => $data['status'] === BookingStatus::Cancelled->value ? $session->starts_at->copy()->subHours(4) : null,
                 ],
             );
         }
@@ -361,6 +363,23 @@ class DemoGymTenantSeeder extends Seeder
 
     private function seedAccessLogs(Tenant $tenant, User $admin, array $members, array $sessions): void
     {
+        $historyPatterns = [
+            '70123456' => ['days' => [1, 2, 4, 5, 6, 8], 'in' => '07:35', 'out' => '08:55', 'method' => AccessMethod::Qr->value],
+            '70234567' => ['days' => [1, 3, 4, 6, 8, 9, 11, 13, 15, 16, 18, 20, 22, 24, 26], 'in' => '18:10', 'out' => '19:35', 'method' => AccessMethod::Card->value],
+            '70345678' => ['days' => [1, 2, 4, 6, 7, 9, 11, 13, 14], 'in' => '08:05', 'out' => '09:20', 'method' => AccessMethod::Qr->value],
+            '70456789' => ['days' => [1, 2], 'in' => '17:50', 'out' => '19:15', 'method' => AccessMethod::Qr->value],
+            '70567890' => ['days' => [1, 2, 3, 5, 6, 8, 9, 10, 12, 14, 15, 17, 19, 21, 22, 24, 26, 28], 'in' => '09:25', 'out' => '10:45', 'method' => AccessMethod::Qr->value],
+            '70678901' => ['days' => [1, 4, 8, 12, 15, 19, 22, 25], 'in' => '19:05', 'out' => '20:20', 'method' => AccessMethod::Manual->value],
+            '70789012' => ['days' => [1], 'in' => '10:10', 'out' => '11:25', 'method' => AccessMethod::Qr->value],
+            '70890123' => ['days' => [1, 3, 5], 'in' => '18:30', 'out' => '19:45', 'method' => AccessMethod::Manual->value],
+            '70901234' => ['days' => [10, 12, 15, 18, 21, 24, 27, 30, 33, 36], 'in' => '07:50', 'out' => '09:05', 'method' => AccessMethod::Qr->value],
+            '71012345' => ['days' => [1, 2, 4, 6, 8, 10, 12], 'in' => '10:15', 'out' => '11:30', 'method' => AccessMethod::Manual->value],
+            '71123456' => ['days' => [1, 2, 4, 6, 8, 10, 12], 'in' => '10:16', 'out' => '11:31', 'method' => AccessMethod::Manual->value],
+            '71345678' => ['days' => [12, 14, 16, 18, 20], 'in' => '08:40', 'out' => '09:50', 'method' => AccessMethod::Qr->value],
+            '71456789' => ['days' => [18, 22, 26, 30, 34, 38], 'in' => '18:20', 'out' => '19:25', 'method' => AccessMethod::Manual->value],
+            '71678901' => ['days' => [14, 18, 21, 24, 27], 'in' => '20:00', 'out' => '21:10', 'method' => AccessMethod::Card->value],
+        ];
+
         $logs = [
             ['doc' => '70123456', 'dir' => AccessDirection::In->value, 'method' => AccessMethod::Qr->value, 'granted' => true, 'reason' => null, 'day' => 0, 'time' => '07:45', 'session' => 'spinning-today'],
             ['doc' => '70123456', 'dir' => AccessDirection::Out->value, 'method' => AccessMethod::Qr->value, 'granted' => true, 'reason' => null, 'day' => 0, 'time' => '09:10', 'session' => null],
@@ -372,17 +391,43 @@ class DemoGymTenantSeeder extends Seeder
             ['doc' => '71234567', 'dir' => AccessDirection::In->value, 'method' => AccessMethod::Qr->value, 'granted' => true, 'reason' => null, 'day' => 0, 'time' => '10:30', 'session' => null],
             ['doc' => '71456789', 'dir' => AccessDirection::In->value, 'method' => AccessMethod::Manual->value, 'granted' => false, 'reason' => 'Cliente inactivo', 'day' => 0, 'time' => '10:40', 'session' => null],
             ['doc' => '71567890', 'dir' => AccessDirection::In->value, 'method' => AccessMethod::Manual->value, 'granted' => false, 'reason' => 'Sin membresía vigente', 'day' => 0, 'time' => '10:50', 'session' => null],
-            ['doc' => '70123456', 'dir' => AccessDirection::In->value, 'method' => AccessMethod::Qr->value, 'granted' => true, 'reason' => null, 'day' => -1, 'time' => '07:20', 'session' => 'spinning-yesterday'],
-            ['doc' => '70234567', 'dir' => AccessDirection::In->value, 'method' => AccessMethod::Card->value, 'granted' => true, 'reason' => null, 'day' => -1, 'time' => '07:25', 'session' => 'spinning-yesterday'],
-            ['doc' => '70456789', 'dir' => AccessDirection::In->value, 'method' => AccessMethod::Qr->value, 'granted' => true, 'reason' => null, 'day' => -1, 'time' => '17:50', 'session' => 'cross-yesterday'],
-            ['doc' => '70567890', 'dir' => AccessDirection::In->value, 'method' => AccessMethod::Qr->value, 'granted' => true, 'reason' => null, 'day' => -1, 'time' => '17:55', 'session' => 'cross-yesterday'],
-            ['doc' => '70678901', 'dir' => AccessDirection::In->value, 'method' => AccessMethod::Manual->value, 'granted' => true, 'reason' => null, 'day' => -1, 'time' => '17:58', 'session' => 'cross-yesterday'],
-            ['doc' => '70123456', 'dir' => AccessDirection::In->value, 'method' => AccessMethod::Qr->value, 'granted' => true, 'reason' => null, 'day' => -3, 'time' => '08:05', 'session' => null],
-            ['doc' => '70345678', 'dir' => AccessDirection::In->value, 'method' => AccessMethod::Qr->value, 'granted' => true, 'reason' => null, 'day' => -3, 'time' => '18:10', 'session' => null],
-            ['doc' => '70123456', 'dir' => AccessDirection::In->value, 'method' => AccessMethod::Qr->value, 'granted' => true, 'reason' => null, 'day' => -5, 'time' => '07:55', 'session' => null],
-            ['doc' => '70234567', 'dir' => AccessDirection::In->value, 'method' => AccessMethod::Card->value, 'granted' => true, 'reason' => null, 'day' => -5, 'time' => '19:00', 'session' => null],
-            ['doc' => '70567890', 'dir' => AccessDirection::In->value, 'method' => AccessMethod::Qr->value, 'granted' => true, 'reason' => null, 'day' => -7, 'time' => '09:30', 'session' => null],
+            ['doc' => '70901234', 'dir' => AccessDirection::In->value, 'method' => AccessMethod::Qr->value, 'granted' => false, 'reason' => 'Sin membresía vigente', 'day' => -2, 'time' => '08:15', 'session' => null],
+            ['doc' => '71345678', 'dir' => AccessDirection::In->value, 'method' => AccessMethod::Manual->value, 'granted' => false, 'reason' => 'Cliente inactivo', 'day' => -4, 'time' => '09:10', 'session' => null],
         ];
+
+        foreach ($historyPatterns as $doc => $pattern) {
+            foreach ($pattern['days'] as $daysAgo) {
+                $sessionKey = null;
+
+                if ($daysAgo === 1 && in_array($doc, ['70123456', '70234567'], true)) {
+                    $sessionKey = 'spinning-yesterday';
+                } elseif ($daysAgo === 1 && in_array($doc, ['70456789', '70567890'], true)) {
+                    $sessionKey = 'cross-yesterday';
+                }
+
+                $logs[] = [
+                    'doc' => $doc,
+                    'dir' => AccessDirection::In->value,
+                    'method' => $pattern['method'],
+                    'granted' => true,
+                    'reason' => null,
+                    'day' => -$daysAgo,
+                    'time' => $pattern['in'],
+                    'session' => $sessionKey,
+                ];
+
+                $logs[] = [
+                    'doc' => $doc,
+                    'dir' => AccessDirection::Out->value,
+                    'method' => $pattern['method'],
+                    'granted' => true,
+                    'reason' => null,
+                    'day' => -$daysAgo,
+                    'time' => $pattern['out'],
+                    'session' => null,
+                ];
+            }
+        }
 
         foreach ($logs as $data) {
             $member = $members[$data['doc']] ?? null;

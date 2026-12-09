@@ -175,25 +175,38 @@ export default function TeamIndex({ members, roles, usage, can_create }) {
                                                     </Button>
                                                 </div>
                                             ) : (
-                                                <div className="flex justify-end gap-2">
-                                                    {member.can_update && (
-                                                        <Button variant="outline" size="sm" asChild>
-                                                            <Link href={`/app/team/${member.id}/edit`}>
-                                                                <Pencil className="size-3.5" />
-                                                                Editar
+                                                <div className="flex justify-end gap-1.5">
+                                                    {member.can_update ? (
+                                                        <Button variant="outline" size="icon" asChild>
+                                                            <Link
+                                                                href={`/app/team/${member.id}/edit`}
+                                                                aria-label={`Editar ${member.name}`}
+                                                                title="Editar usuario"
+                                                            >
+                                                                <Pencil className="size-4" />
                                                             </Link>
                                                         </Button>
-                                                    )}
-                                                    {member.can_delete && (
+                                                    ) : (
                                                         <Button
-                                                            variant="ghost"
+                                                            variant="outline"
                                                             size="icon"
-                                                            aria-label={`Eliminar ${member.name}`}
-                                                            onClick={() => setConfirmId(member.id)}
+                                                            disabled
+                                                            aria-label="Sin permiso para editar"
+                                                            title="Sin permiso para editar"
                                                         >
-                                                            <Trash2 className="size-4" />
+                                                            <Pencil className="size-4" />
                                                         </Button>
                                                     )}
+                                                    <Button
+                                                        variant="outline"
+                                                        size="icon"
+                                                        disabled={!member.can_delete}
+                                                        aria-label={`Eliminar ${member.name}`}
+                                                        title={member.can_delete ? 'Eliminar usuario' : 'No se puede eliminar'}
+                                                        onClick={() => member.can_delete && setConfirmId(member.id)}
+                                                    >
+                                                        <Trash2 className="size-4" />
+                                                    </Button>
                                                 </div>
                                             )}
                                         </td>

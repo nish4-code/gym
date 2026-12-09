@@ -649,19 +649,33 @@ export default function InvoicesIndex({
                                             />
                                         </td>
                                         <td className="py-3">
-                                            <div className="flex justify-end gap-2">
-                                                {can_manage &&
-                                                    invoice.balance_cents > 0 &&
-                                                    invoice.status !== 'cancelled' && (
-                                                        <Button size="sm" onClick={() => setPayingInvoice(invoice)}>
-                                                            <Banknote className="size-3.5" />
-                                                            Cobrar
+                                            <div className="flex justify-end gap-1.5">
+                                                {(() => {
+                                                    const canPay =
+                                                        can_manage &&
+                                                        invoice.balance_cents > 0 &&
+                                                        invoice.status !== 'cancelled';
+
+                                                    return (
+                                                        <Button
+                                                            variant={canPay ? 'default' : 'outline'}
+                                                            size="icon"
+                                                            disabled={!canPay}
+                                                            onClick={() => canPay && setPayingInvoice(invoice)}
+                                                            aria-label={`Cobrar ${invoice.number}`}
+                                                            title={canPay ? 'Registrar cobro' : 'Sin saldo pendiente'}
+                                                        >
+                                                            <Banknote className="size-4" />
                                                         </Button>
-                                                    )}
-                                                <Button variant="outline" size="sm" asChild>
-                                                    <Link href={`/app/invoices/${invoice.id}`}>
-                                                        <Eye className="size-3.5" />
-                                                        Detalle
+                                                    );
+                                                })()}
+                                                <Button variant="outline" size="icon" asChild>
+                                                    <Link
+                                                        href={`/app/invoices/${invoice.id}`}
+                                                        aria-label={`Ver detalle de ${invoice.number}`}
+                                                        title="Ver detalle"
+                                                    >
+                                                        <Eye className="size-4" />
                                                     </Link>
                                                 </Button>
                                             </div>
@@ -682,7 +696,7 @@ export default function InvoicesIndex({
                 <div className="mt-4 flex items-start gap-2 rounded-lg border bg-muted/40 p-4 text-sm text-muted-foreground">
                     <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                     <span>
-                        Los recibos se emiten automaticamente al asignar una membresía. Los cobros en efectivo se suman
+                        Los recibos se emiten automáticamente al asignar una membresía. Los cobros en efectivo se suman
                         a la caja de efectivo abierta.
                     </span>
                 </div>

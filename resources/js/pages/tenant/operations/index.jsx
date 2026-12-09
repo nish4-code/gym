@@ -685,16 +685,18 @@ export default function OperationsIndex({ incidents, items, movements, templates
                                                                 <>
                                                                     <Button
                                                                         variant="outline"
-                                                                        size="sm"
+                                                                        size="icon"
+                                                                        aria-label={`Editar ${item.name}`}
+                                                                        title="Editar producto"
                                                                         onClick={() => openItemEdit(item)}
                                                                     >
-                                                                        <Pencil className="size-3.5" />
-                                                                        Editar
+                                                                        <Pencil className="size-4" />
                                                                     </Button>
                                                                     <Button
-                                                                        variant="ghost"
+                                                                        variant="outline"
                                                                         size="icon"
                                                                         aria-label={`Eliminar ${item.name}`}
+                                                                        title="Eliminar producto"
                                                                         onClick={() => setDeleteKey(`item-${item.id}`)}
                                                                     >
                                                                         <Trash2 className="size-4" />
@@ -1341,7 +1343,7 @@ export default function OperationsIndex({ incidents, items, movements, templates
                                 <Label>Tareas</Label>
                                 <Button type="button" variant="outline" size="sm" onClick={addChecklistItem}>
                                     <Plus className="size-3.5" />
-                                    Anadir tarea
+                                    Añadir tarea
                                 </Button>
                             </div>
                             <div className="space-y-2">

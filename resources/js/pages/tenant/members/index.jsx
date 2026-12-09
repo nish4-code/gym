@@ -628,8 +628,8 @@ export default function MembersIndex({
                                             </p>
                                         </td>
                                         <td className="py-3">
-                                            <div className="flex justify-end gap-2">
-                                                {buildWhatsappUrl(member) && (
+                                            <div className="flex justify-end gap-1.5">
+                                                {buildWhatsappUrl(member) ? (
                                                     <Button variant="outline" size="icon" asChild>
                                                         <a
                                                             href={buildWhatsappUrl(member)}
@@ -638,26 +638,52 @@ export default function MembersIndex({
                                                             aria-label={`Contactar por WhatsApp a ${member.full_name}`}
                                                             title="Enviar mensaje por WhatsApp"
                                                         >
-                                                            <MessageCircle className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                                                            <MessageCircle className="size-4 text-emerald-600 dark:text-emerald-400" />
                                                         </a>
                                                     </Button>
+                                                ) : (
+                                                    <Button
+                                                        variant="outline"
+                                                        size="icon"
+                                                        disabled
+                                                        aria-label="Sin teléfono registrado"
+                                                        title="Sin teléfono registrado"
+                                                    >
+                                                        <MessageCircle className="size-4" />
+                                                    </Button>
                                                 )}
-                                                <Button variant="outline" size="sm" asChild>
-                                                    <Link href={`/app/members/${member.id}`}>
-                                                        <Eye className="size-3.5" />
-                                                        {member.is_expiring_soon || !member.current_membership
-                                                            ? 'Renovar'
-                                                            : 'Ver'}
+                                                <Button variant="outline" size="icon" asChild>
+                                                    <Link
+                                                        href={`/app/members/${member.id}`}
+                                                        aria-label={`Ver ${member.full_name}`}
+                                                        title={
+                                                            member.is_expiring_soon || !member.current_membership
+                                                                ? 'Ver y renovar'
+                                                                : 'Ver detalle'
+                                                        }
+                                                    >
+                                                        <Eye className="size-4" />
                                                     </Link>
                                                 </Button>
-                                                {member.can_update && (
+                                                {member.can_update ? (
                                                     <Button variant="outline" size="icon" asChild>
                                                         <Link
                                                             href={`/app/members/${member.id}/edit`}
                                                             aria-label={`Editar ${member.full_name}`}
+                                                            title="Editar cliente"
                                                         >
-                                                            <Pencil className="size-3.5" />
+                                                            <Pencil className="size-4" />
                                                         </Link>
+                                                    </Button>
+                                                ) : (
+                                                    <Button
+                                                        variant="outline"
+                                                        size="icon"
+                                                        disabled
+                                                        aria-label="Sin permiso para editar"
+                                                        title="Sin permiso para editar"
+                                                    >
+                                                        <Pencil className="size-4" />
                                                     </Button>
                                                 )}
                                             </div>
@@ -676,7 +702,7 @@ export default function MembersIndex({
                     <div className="flex items-center gap-2">
                         <CalendarClock className="size-4 text-primary" />
                         <span>
-                            El plan actual permite {usage.limit} clientes. Amplia el plan para registrar más clientes.
+                            El plan actual permite {usage.limit} clientes. Amplía el plan para registrar más clientes.
                         </span>
                     </div>
                     <Button variant="outline" size="sm" asChild>

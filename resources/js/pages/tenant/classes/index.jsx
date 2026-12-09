@@ -9,6 +9,7 @@ import {
     MapPin,
     Pencil,
     Plus,
+    Trash2,
     TrendingUp,
     UserCheck,
     Users,
@@ -64,7 +65,7 @@ function dayHeading(date) {
     }
 
     if (date === tomorrowValue) {
-        return 'Manana';
+        return 'Mañana';
     }
 
     return formatDate(date);
@@ -539,18 +540,21 @@ export default function ClassesIndex({
                                                         <>
                                                             <Button
                                                                 variant="outline"
-                                                                size="sm"
+                                                                size="icon"
+                                                                aria-label={`Editar ${gymClass.name}`}
+                                                                title="Editar clase"
                                                                 onClick={() => openEdit(gymClass)}
                                                             >
-                                                                <Pencil className="size-3.5" />
-                                                                Editar
+                                                                <Pencil className="size-4" />
                                                             </Button>
                                                             <Button
-                                                                variant="ghost"
-                                                                size="sm"
+                                                                variant="outline"
+                                                                size="icon"
+                                                                aria-label={`Eliminar ${gymClass.name}`}
+                                                                title="Eliminar clase"
                                                                 onClick={() => setDeleteClassId(gymClass.id)}
                                                             >
-                                                                Eliminar
+                                                                <Trash2 className="size-4" />
                                                             </Button>
                                                         </>
                                                     )}
