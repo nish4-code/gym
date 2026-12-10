@@ -64,10 +64,10 @@ class DemoGymTenantSeeder extends Seeder
         TenantContext::set($tenant);
 
         try {
-            $admin = User::updateOrCreate(['email' => 'comarraymeh@gmail.com'], [
+            $admin = User::updateOrCreate(['email' => 'demo@gmail.com'], [
                 'tenant_id' => $tenant->id,
                 'name' => 'Administrador Demo Gym',
-                'password' => '3m5c2998',
+                'password' => '12345678',
                 'role' => 'admin',
             ]);
 
