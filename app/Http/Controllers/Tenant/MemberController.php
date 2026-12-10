@@ -49,8 +49,8 @@ class MemberController extends Controller
                     ->where('direction', AccessDirection::In->value)],
                 'checked_in_at',
             )
-            ->orderBy('last_name')
-            ->orderBy('first_name')
+            ->orderByDesc('joined_at')
+            ->orderByDesc('created_at')
             ->paginate(15)
             ->withQueryString();
 
@@ -95,8 +95,8 @@ class MemberController extends Controller
         $segment = $request->string('segment')->toString();
 
         $members = $this->filteredMembersQuery($search, $status, $segment)
-            ->orderBy('last_name')
-            ->orderBy('first_name')
+            ->orderByDesc('joined_at')
+            ->orderByDesc('created_at')
             ->get();
 
         AuditLogger::log('members.exported', null, [
