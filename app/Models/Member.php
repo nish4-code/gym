@@ -22,6 +22,7 @@ class Member extends Authenticatable
         'last_name',
         'document_type',
         'document_number',
+        'access_code',
         'email',
         'phone',
         'birthdate',
@@ -46,6 +47,34 @@ class Member extends Authenticatable
             'status' => MemberStatus::class,
             'document_type' => DocumentType::class,
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (Member $member): void {
+            if (filled($member->access_code)) {
+                return;
+            }
+
+            $tenantId = $member->tenant_id ?? \App\Support\TenantContext::id();
+
+            if ($tenantId) {
+                $member->access_code = static::nextAccessCode($tenantId);
+            }
+        });
+    }
+
+    public static function nextAccessCode(string $tenantId): string
+    {
+        $max = static::withoutGlobalScopes()
+            ->withTrashed()
+            ->where('tenant_id', $tenantId)
+            ->whereNotNull('access_code')
+            ->pluck('access_code')
+            ->map(fn (string $code) => ctype_digit($code) ? (int) $code : 0)
+            ->max() ?? 0;
+
+        return str_pad((string) ($max + 1), 3, '0', STR_PAD_LEFT);
     }
 
     public function memberships(): HasMany

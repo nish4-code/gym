@@ -522,7 +522,7 @@ export default function MembersIndex({
                     <Input
                         value={search}
                         onChange={(event) => setSearch(event.target.value)}
-                        placeholder="Buscar cliente por nombre, documento o correo"
+                        placeholder="Buscar cliente por código, nombre, documento o correo"
                         className="pl-9"
                     />
                 </form>
@@ -580,7 +580,14 @@ export default function MembersIndex({
                                 {members.data.map((member) => (
                                     <tr key={member.id} className="border-b last:border-0">
                                         <td className="py-3 pr-4">
-                                            <p className="font-medium">{member.full_name}</p>
+                                            <div className="flex items-center gap-1.5">
+                                                {member.access_code && (
+                                                    <span className="rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-primary">
+                                                        #{member.access_code}
+                                                    </span>
+                                                )}
+                                                <p className="font-medium">{member.full_name}</p>
+                                            </div>
                                             <p className="text-xs text-muted-foreground">
                                                 {member.email ?? member.phone ?? 'Sin contacto'}
                                             </p>

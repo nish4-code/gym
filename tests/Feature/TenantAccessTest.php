@@ -276,6 +276,48 @@ class TenantAccessTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_members_receive_sequential_access_codes_and_can_check_in_by_code(): void
+    {
+        $tenantA = $this->tenant();
+        $tenantB = $this->tenant(['slug' => 'otro', 'domain' => 'otro.localhost']);
+        $receptionA = $this->user($tenantA, 'reception');
+
+        $first = $this->memberWithMembership($tenantA, ['document_number' => '70000001', 'email' => 'm1@demo.test']);
+        $second = $this->memberWithMembership($tenantA, ['document_number' => '70000002', 'email' => 'm2@demo.test']);
+        $jumped = $this->memberWithMembership($tenantA, ['document_number' => '70000051', 'email' => 'm51@demo.test', 'access_code' => '051']);
+        $afterJump = $this->memberWithMembership($tenantA, ['document_number' => '70000052', 'email' => 'm52@demo.test']);
+        $otherTenantFirst = $this->memberWithMembership($tenantB, ['document_number' => '80000001', 'email' => 'b1@demo.test']);
+
+        $this->assertSame('001', $first->access_code);
+        $this->assertSame('002', $second->access_code);
+        $this->assertSame('051', $jumped->access_code);
+        $this->assertSame('052', $afterJump->access_code);
+        $this->assertSame('001', $otherTenantFirst->access_code);
+
+        $this->actingAs($receptionA)
+            ->getJson('http://demo.localhost/app/access/members?q=052')
+            ->assertOk()
+            ->assertJsonCount(1, 'results')
+            ->assertJsonPath('results.0.id', $afterJump->id)
+            ->assertJsonPath('results.0.access_code', '052');
+
+        $this->actingAs($receptionA)
+            ->post('http://demo.localhost/app/access', [
+                'code' => '52',
+                'direction' => 'auto',
+                'method' => 'manual',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('access_logs', [
+            'tenant_id' => $tenantA->id,
+            'member_id' => $afterJump->id,
+            'direction' => 'in',
+            'granted' => true,
+        ]);
+    }
+
     private function accessPayload(Member $member): array
     {
         return [

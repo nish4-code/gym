@@ -37,7 +37,8 @@ class AccessController extends Controller
                 $query->whereHas('member', function ($query) use ($search) {
                     $query->where('first_name', 'like', "%{$search}%")
                         ->orWhere('last_name', 'like', "%{$search}%")
-                        ->orWhere('document_number', 'like', "%{$search}%");
+                        ->orWhere('document_number', 'like', "%{$search}%")
+                        ->orWhere('access_code', 'like', "%{$search}%");
                 });
             })
             ->orderByDesc('checked_in_at')
@@ -66,10 +67,11 @@ class AccessController extends Controller
             ->whereIn('id', $insideMemberIds)
             ->orderBy('first_name')
             ->orderBy('last_name')
-            ->get(['id', 'first_name', 'last_name', 'document_number'])
+            ->get(['id', 'first_name', 'last_name', 'document_number', 'access_code'])
             ->map(fn (Member $member) => [
                 'id' => $member->id,
                 'full_name' => $member->fullName(),
+                'access_code' => $member->access_code,
                 'document_number' => $member->document_number,
                 'checked_in_at' => $todayLatestByMember->get($member->id)?->checked_in_at?->toIso8601String(),
             ])
@@ -103,6 +105,7 @@ class AccessController extends Controller
                 'member' => [
                     'id' => $log->member?->id,
                     'full_name' => $log->member?->fullName(),
+                    'access_code' => $log->member?->access_code,
                     'document_number' => $log->member?->document_number,
                 ],
                 'class_name' => $log->session?->gymClass?->name,
@@ -234,10 +237,13 @@ class AccessController extends Controller
         }
 
         $cleaned = MemberLookup::normalize($raw);
+        $paddedCode = ctype_digit($cleaned) ? str_pad($cleaned, 3, '0', STR_PAD_LEFT) : $cleaned;
 
         return Member::query()
             ->where(fn ($query) => $query
-                ->where('document_number', $cleaned)
+                ->where('access_code', $cleaned)
+                ->orWhere('access_code', $paddedCode)
+                ->orWhere('document_number', $cleaned)
                 ->orWhere('id', $cleaned))
             ->first();
     }

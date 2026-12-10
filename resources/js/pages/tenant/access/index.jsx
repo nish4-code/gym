@@ -286,6 +286,11 @@ function ResultRow({ member, active, directionMode, submitting, onRegister, onSh
         >
             <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    {member.access_code && (
+                        <span className="inline-flex items-center rounded-md bg-primary/10 px-1.5 py-0.5 font-mono text-xs font-semibold text-primary">
+                            #{member.access_code}
+                        </span>
+                    )}
                     <p className="text-sm font-semibold">{member.full_name}</p>
                     <span className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs">
                         <IdCard className="size-3 text-muted-foreground" />
@@ -452,10 +457,17 @@ export default function AccessIndex({
         const method = isQrPayload ? 'qr' : 'manual';
 
         if (matchedMembers.length > 0 && !isQrPayload) {
+            const cleaned = trimmedScan.replace(/^#/, '');
+            const padded = /^\d+$/.test(cleaned) ? cleaned.padStart(3, '0') : cleaned;
             const member = matchedMembers[Math.min(activeIndex, matchedMembers.length - 1)];
-            const exactDocument = matchedMembers.find((item) => item.document_number === trimmedScan);
+            const exactMatch = matchedMembers.find(
+                (item) =>
+                    item.access_code === cleaned ||
+                    item.access_code === padded ||
+                    item.document_number === cleaned,
+            );
 
-            registerCheckIn({ memberId: (exactDocument ?? member).id, direction: directionMode, method });
+            registerCheckIn({ memberId: (exactMatch ?? member).id, direction: directionMode, method });
             return;
         }
 
@@ -490,7 +502,7 @@ export default function AccessIndex({
                 icon={KeyRound}
                 eyebrow="Operación y asistencia"
                 title="Control de asistencia"
-                description="Marca entradas y salidas en un segundo escaneando el QR, escribiendo el DNI o buscando al cliente por su nombre."
+                description="Marca entradas y salidas en un segundo con el código del cliente (ej. 001), DNI, nombre o escaneando el QR."
                 actions={
                     <>
                         {can_view_classes && (
@@ -519,9 +531,9 @@ export default function AccessIndex({
                                 <QrCode className="size-4" />
                             </div>
                             <div>
-                                <p className="text-sm font-semibold">Marcación rápida por DNI, nombre o QR</p>
+                                <p className="text-sm font-semibold">Marcación rápida por código, DNI, nombre o QR</p>
                                 <p className="text-xs text-muted-foreground">
-                                    Escribe el DNI y los resultados aparecen solos. Usa las flechas y Enter para marcar.
+                                    Escribe el código (ej. 001) o DNI y los resultados aparecen solos. Usa las flechas y Enter para marcar.
                                 </p>
                             </div>
                         </div>
@@ -569,7 +581,7 @@ export default function AccessIndex({
                                     setScanInput(event.target.value);
                                     setScanError('');
                                 }}
-                                placeholder="Escribe el DNI, el nombre o escanea el código QR..."
+                                placeholder="Escribe el código (ej. 001), DNI, nombre o escanea el QR..."
                                 className="h-11 pl-9 pr-16 text-base sm:text-sm"
                             />
                             <div className="absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
@@ -651,6 +663,11 @@ export default function AccessIndex({
                                         className="inline-flex max-w-full items-center gap-1.5 rounded-full border bg-muted/40 px-2.5 py-1 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-accent"
                                     >
                                         <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" />
+                                        {member.access_code && (
+                                            <span className="font-mono text-[11px] font-semibold text-primary">
+                                                #{member.access_code}
+                                            </span>
+                                        )}
                                         <span className="truncate">{member.full_name}</span>
                                         <span className="text-muted-foreground">{formatTime(member.checked_in_at)}</span>
                                         <LogOut className="size-3 shrink-0 text-muted-foreground" />
@@ -715,14 +732,14 @@ export default function AccessIndex({
                         applyFilters();
                     }}
                 >
-                    <Label htmlFor="access-search">Filtrar historial por DNI o nombre</Label>
+                    <Label htmlFor="access-search">Filtrar historial por código, DNI o nombre</Label>
                     <div className="relative">
                         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                         <Input
                             id="access-search"
                             value={search}
                             onChange={(event) => setSearch(event.target.value)}
-                            placeholder="Escribe un DNI o nombre, se filtra automáticamente"
+                            placeholder="Escribe un código (001), DNI o nombre, se filtra automáticamente"
                             className="pl-9"
                         />
                     </div>
@@ -761,7 +778,14 @@ export default function AccessIndex({
                             {logs.data.map((log) => (
                                 <div key={log.id} className="flex items-start justify-between gap-3 px-4 py-3">
                                     <div className="min-w-0">
-                                        <p className="truncate text-sm font-medium">{log.member.full_name}</p>
+                                        <div className="flex items-center gap-1.5">
+                                            {log.member.access_code && (
+                                                <span className="rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-primary">
+                                                    #{log.member.access_code}
+                                                </span>
+                                            )}
+                                            <p className="truncate text-sm font-medium">{log.member.full_name}</p>
+                                        </div>
                                         <p className="text-xs text-muted-foreground">
                                             {log.member.document_number} · {formatTime(log.checked_in_at)} · {log.method_label}
                                         </p>
@@ -812,7 +836,14 @@ export default function AccessIndex({
                                                 {formatDateTime(log.checked_in_at)}
                                             </td>
                                             <td className="py-3 pr-4">
-                                                <p className="font-medium">{log.member.full_name}</p>
+                                                <div className="flex items-center gap-1.5">
+                                                    {log.member.access_code && (
+                                                        <span className="rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-primary">
+                                                            #{log.member.access_code}
+                                                        </span>
+                                                    )}
+                                                    <p className="font-medium">{log.member.full_name}</p>
+                                                </div>
                                                 <p className="text-xs text-muted-foreground">
                                                     {log.member.document_number}
                                                 </p>

@@ -472,7 +472,7 @@ export default function MemberShow({
                 icon={User}
                 eyebrow="Ficha del cliente"
                 title={member.full_name}
-                description={`${member.document_type_label} ${member.document_number}${member.email ? ` - ${member.email}` : ''}`}
+                description={`${member.access_code ? `Código #${member.access_code} · ` : ''}${member.document_type_label} ${member.document_number}${member.email ? ` - ${member.email}` : ''}`}
                 meta={<MemberStatusBadge status={member.status} label={member.status_label} />}
                 actions={
                     <>

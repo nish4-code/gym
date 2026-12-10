@@ -104,6 +104,7 @@ class MemberController extends Controller
             $handle = fopen('php://output', 'w');
 
             fputcsv($handle, [
+                'Código',
                 'Nombre',
                 'Apellidos',
                 'Tipo documento',
@@ -116,6 +117,7 @@ class MemberController extends Controller
 
             foreach ($members as $member) {
                 fputcsv($handle, [
+                    $member->access_code,
                     $member->first_name,
                     $member->last_name,
                     $member->document_type->label(),
@@ -319,6 +321,7 @@ class MemberController extends Controller
                 'first_name' => $member->first_name,
                 'last_name' => $member->last_name,
                 'full_name' => $member->fullName(),
+                'access_code' => $member->access_code,
                 'document_type' => $member->document_type->value,
                 'document_number' => $member->document_number,
                 'email' => $member->email,
@@ -425,6 +428,7 @@ class MemberController extends Controller
             'first_name' => $member->first_name,
             'last_name' => $member->last_name,
             'full_name' => $member->fullName(),
+            'access_code' => $member->access_code,
             'document_type' => $member->document_type->value,
             'document_type_label' => $member->document_type->label(),
             'document_number' => $member->document_number,
@@ -456,6 +460,7 @@ class MemberController extends Controller
                     $query->where('first_name', 'like', "%{$search}%")
                         ->orWhere('last_name', 'like', "%{$search}%")
                         ->orWhere('document_number', 'like', "%{$search}%")
+                        ->orWhere('access_code', 'like', "%{$search}%")
                         ->orWhere('email', 'like', "%{$search}%");
                 });
             })
