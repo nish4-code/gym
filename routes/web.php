@@ -3,6 +3,7 @@
 use App\Http\Controllers\Central\AuditLogController;
 use App\Http\Controllers\Central\Auth\AuthenticatedSessionController as CentralAuthController;
 use App\Http\Controllers\Central\DashboardController as CentralDashboardController;
+use App\Http\Controllers\Central\PlanController;
 use App\Http\Controllers\Central\TenantController;
 use App\Http\Controllers\Portal\AnnouncementController as PortalAnnouncementController;
 use App\Http\Controllers\Portal\Auth\AuthenticatedSessionController as PortalAuthController;
@@ -195,8 +196,14 @@ Route::prefix('central')
             Route::get('tenants/create', [TenantController::class, 'create'])->name('tenants.create');
             Route::post('tenants', [TenantController::class, 'store'])->name('tenants.store');
             Route::get('tenants/{tenant}', [TenantController::class, 'show'])->name('tenants.show');
+            Route::patch('tenants/{tenant}', [TenantController::class, 'update'])->name('tenants.update');
             Route::patch('tenants/{tenant}/status', [TenantController::class, 'updateStatus'])->name('tenants.status');
             Route::patch('tenants/{tenant}/modules', [TenantController::class, 'updateModules'])->name('tenants.modules');
+            Route::post('tenants/{tenant}/users', [TenantController::class, 'storeUser'])->name('tenants.users.store');
+            Route::patch('tenants/{tenant}/users/{user}', [TenantController::class, 'updateUser'])->name('tenants.users.update');
+            Route::get('plans', [PlanController::class, 'index'])->name('plans.index');
+            Route::post('plans', [PlanController::class, 'store'])->name('plans.store');
+            Route::patch('plans/{plan}', [PlanController::class, 'update'])->name('plans.update');
             Route::get('audit', [AuditLogController::class, 'index'])->name('audit.index');
         });
     });

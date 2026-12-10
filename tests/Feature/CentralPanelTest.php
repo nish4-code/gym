@@ -278,6 +278,89 @@ class CentralPanelTest extends TestCase
         $this->assertSame(1, \Illuminate\Support\Facades\DB::table('tenants')->count());
     }
 
+    public function test_superadmin_can_activate_edit_tenant_manage_users_and_edit_plans(): void
+    {
+        $planA = $this->plan();
+        $planB = Plan::create([
+            'name' => 'Enterprise',
+            'slug' => 'enterprise',
+            'price_cents' => 19900,
+            'max_users' => 50,
+            'max_members' => 5000,
+            'modules' => ['members', 'payments', 'classes', 'access', 'reports'],
+        ]);
+        $admin = $this->superAdmin();
+        $tenant = $this->tenant(['status' => 'pending', 'plan_id' => $planA->id]);
+        $otherTenant = $this->tenant(['name' => 'Otro', 'slug' => 'otro', 'domain' => 'otro.localhost', 'plan_id' => $planA->id]);
+        $otherUser = $this->user($otherTenant, ['email' => 'otro@demo.test']);
+
+        $this->actingAs($admin, 'superadmin')
+            ->patch("/central/tenants/{$tenant->id}/status", ['status' => 'active'])
+            ->assertRedirect();
+
+        $this->assertSame('active', $tenant->fresh()->status);
+
+        $this->actingAs($admin, 'superadmin')
+            ->patch("/central/tenants/{$tenant->id}", [
+                'name' => 'Gimnasio Renovado',
+                'slug' => 'gimnasio-renovado',
+                'domain' => null,
+                'plan_id' => $planB->id,
+                'status' => 'active',
+            ])
+            ->assertRedirect();
+
+        $tenant->refresh();
+        $this->assertSame('Gimnasio Renovado', $tenant->name);
+        $this->assertSame('gimnasio-renovado', $tenant->slug);
+        $this->assertSame($planB->id, $tenant->plan_id);
+
+        $this->actingAs($admin, 'superadmin')
+            ->post("/central/tenants/{$tenant->id}/users", [
+                'name' => 'Nuevo Admin',
+                'email' => 'nuevo@gym.test',
+                'role' => 'admin',
+                'password' => 'secret1234',
+            ])
+            ->assertRedirect();
+
+        $createdUser = User::where('email', 'nuevo@gym.test')->firstOrFail();
+
+        $this->actingAs($admin, 'superadmin')
+            ->patch("/central/tenants/{$tenant->id}/users/{$createdUser->id}", [
+                'name' => 'Admin Editado',
+                'email' => 'editado@gym.test',
+                'role' => 'manager',
+                'password' => 'newpass1234',
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('Admin Editado', $createdUser->fresh()->name);
+        $this->assertSame('editado@gym.test', $createdUser->fresh()->email);
+
+        $this->actingAs($admin, 'superadmin')
+            ->patch("/central/tenants/{$tenant->id}/users/{$otherUser->id}", [
+                'name' => 'Intento Cruzado',
+                'email' => 'otro@demo.test',
+                'role' => 'admin',
+            ])
+            ->assertNotFound();
+
+        $this->actingAs($admin, 'superadmin')
+            ->patch("/central/plans/{$planA->id}", [
+                'name' => 'Pro Plus',
+                'slug' => 'pro-plus',
+                'price_cents' => 12900,
+                'max_users' => 15,
+                'max_members' => 750,
+                'modules' => ['members', 'payments', 'access'],
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('Pro Plus', $planA->fresh()->name);
+        $this->assertSame(12900, $planA->fresh()->price_cents);
+    }
+
     private function plan(): Plan
     {
         return Plan::create([

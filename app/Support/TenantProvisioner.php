@@ -19,7 +19,7 @@ class TenantProvisioner
                 'name' => $data['name'],
                 'slug' => $data['slug'],
                 'domain' => $data['domain'] ?? null,
-                'status' => 'pending',
+                'status' => $data['status'] ?? 'pending',
                 'modules' => $data['modules'] ?? $plan->modules,
             ]);
 

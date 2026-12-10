@@ -23,6 +23,7 @@ export default function TenantCreate({ plans, modules }) {
         name: '',
         slug: '',
         domain: '',
+        status: 'active',
         plan_id: plans[0]?.id ?? '',
         admin_name: '',
         admin_email: '',

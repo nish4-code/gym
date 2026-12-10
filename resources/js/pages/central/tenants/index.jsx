@@ -1,6 +1,7 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
-import { ArrowRight, Building2, Plus, Search } from 'lucide-react';
+import { Ban, Building2, CheckCircle2, Eye, Plus, Search } from 'lucide-react';
+import { toast } from 'sonner';
 import { useDebouncedSearch } from '@/hooks/use-debounce';
 import { CentralLayout } from '@/layouts/central-layout';
 import { StatusBadge, statusLabels } from '@/components/status-badge';
@@ -14,6 +15,21 @@ import { Select } from '@/components/ui/select';
 export default function TenantIndex({ tenants, filters, statuses }) {
     const [search, setSearch] = useState(filters.search ?? '');
     const [status, setStatus] = useState(filters.status ?? '');
+    const [togglingId, setTogglingId] = useState(null);
+
+    const toggleTenantStatus = (tenant) => {
+        const nextStatus = tenant.status === 'active' ? 'suspended' : 'active';
+        setTogglingId(tenant.id);
+        router.patch(
+            `/central/tenants/${tenant.id}/status`,
+            { status: nextStatus },
+            {
+                preserveScroll: true,
+                onError: () => toast.error('No se pudo actualizar el estado del cliente.'),
+                onFinish: () => setTogglingId(null),
+            },
+        );
+    };
 
     useEffect(() => {
         setSearch(filters.search ?? '');
@@ -118,7 +134,7 @@ export default function TenantIndex({ tenants, filters, statuses }) {
                                     <th className="pb-3 pr-4 font-medium">Plan</th>
                                     <th className="pb-3 pr-4 font-medium">Usuarios</th>
                                     <th className="pb-3 pr-4 font-medium">Estado</th>
-                                    <th className="pb-3 text-right font-medium">Acción</th>
+                                    <th className="pb-3 text-right font-medium">Acciones</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -138,13 +154,41 @@ export default function TenantIndex({ tenants, filters, statuses }) {
                                         <td className="py-3 pr-4">
                                             <StatusBadge status={tenant.status} />
                                         </td>
-                                        <td className="py-3 text-right">
-                                            <Button variant="outline" size="sm" asChild>
-                                                <Link href={`/central/tenants/${tenant.id}`}>
-                                                    Abrir
-                                                    <ArrowRight className="size-3.5" />
-                                                </Link>
-                                            </Button>
+                                        <td className="py-3">
+                                            <div className="flex justify-end gap-1.5">
+                                                <Button
+                                                    type="button"
+                                                    variant={tenant.status === 'active' ? 'outline' : 'default'}
+                                                    size="icon"
+                                                    disabled={togglingId === tenant.id}
+                                                    onClick={() => toggleTenantStatus(tenant)}
+                                                    aria-label={
+                                                        tenant.status === 'active'
+                                                            ? `Suspender ${tenant.name}`
+                                                            : `Activar ${tenant.name}`
+                                                    }
+                                                    title={
+                                                        tenant.status === 'active'
+                                                            ? 'Suspender cliente'
+                                                            : 'Activar cliente'
+                                                    }
+                                                >
+                                                    {tenant.status === 'active' ? (
+                                                        <Ban className="size-4" />
+                                                    ) : (
+                                                        <CheckCircle2 className="size-4" />
+                                                    )}
+                                                </Button>
+                                                <Button variant="outline" size="icon" asChild>
+                                                    <Link
+                                                        href={`/central/tenants/${tenant.id}`}
+                                                        aria-label={`Ver y editar ${tenant.name}`}
+                                                        title="Ver y editar cliente"
+                                                    >
+                                                        <Eye className="size-4" />
+                                                    </Link>
+                                                </Button>
+                                            </div>
                                         </td>
                                     </tr>
                                 ))}

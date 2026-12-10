@@ -4,6 +4,7 @@ import {
     Bell,
     Building2,
     ChevronDown,
+    CreditCard,
     Dumbbell,
     Layers,
     LayoutDashboard,
@@ -41,6 +42,7 @@ const navigation = [
         items: [
             { label: 'Panel', href: '/central', icon: LayoutDashboard, exact: true },
             { label: 'Clientes', href: '/central/tenants', icon: Building2 },
+            { label: 'Planes', href: '/central/plans', icon: CreditCard },
         ],
     },
     {
@@ -366,6 +368,12 @@ function CentralUserMenu({ superadmin }) {
                         </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
+                        <Link href="/central/plans">
+                            <CreditCard />
+                            Planes
+                        </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
                         <Link href="/central/audit">
                             <ScrollText />
                             Auditoría
@@ -401,9 +409,11 @@ export function CentralLayout({ children }) {
 
     const section = url.startsWith('/central/tenants')
         ? 'Clientes'
-        : url.startsWith('/central/audit')
-          ? 'Auditoría'
-          : 'Panel';
+        : url.startsWith('/central/plans')
+          ? 'Planes'
+          : url.startsWith('/central/audit')
+            ? 'Auditoría'
+            : 'Panel';
 
     useEffect(() => {
         window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(sidebarOpen));
