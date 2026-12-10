@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Tenant;
 
 use App\Enums\AccessDirection;
 use App\Enums\DocumentType;
+use App\Enums\InvoiceStatus;
 use App\Enums\MembershipStatus;
 use App\Enums\MemberStatus;
 use App\Http\Controllers\Controller;
@@ -36,7 +37,12 @@ class MemberController extends Controller
         $segment = $request->string('segment')->toString();
 
         $members = $this->filteredMembersQuery($search, $status, $segment)
-            ->with(['activeMemberships.plan'])
+            ->with([
+                'activeMemberships.plan',
+                'invoices' => fn ($query) => $query
+                    ->whereIn('status', [InvoiceStatus::Pending->value, InvoiceStatus::Overdue->value])
+                    ->withSum('payments', 'amount_cents'),
+            ])
             ->withMax(
                 ['accessLogs as last_attended_at' => fn ($query) => $query
                     ->where('granted', true)
@@ -113,6 +119,7 @@ class MemberController extends Controller
                 'Teléfono',
                 'Estado',
                 'Alta',
+                'Descripción',
             ]);
 
             foreach ($members as $member) {
@@ -126,6 +133,7 @@ class MemberController extends Controller
                     $member->phone,
                     $member->status->label(),
                     $member->joined_at?->toDateString(),
+                    $member->notes,
                 ]);
             }
 
@@ -264,6 +272,9 @@ class MemberController extends Controller
             'memberships' => fn ($query) => $query
                 ->with(['plan', 'parentMembership.member', 'companionMemberships.member'])
                 ->orderByDesc('starts_on'),
+            'invoices' => fn ($query) => $query
+                ->whereIn('status', [InvoiceStatus::Pending->value, InvoiceStatus::Overdue->value])
+                ->withSum('payments', 'amount_cents'),
         ]);
         $current = $member->memberships->first(fn (Membership $membership) => $membership->isCurrent());
         $lastMembership = $member->memberships
@@ -422,6 +433,13 @@ class MemberController extends Controller
             && (($daysSinceAttendance !== null && $daysSinceAttendance >= 3)
                 || ($daysSinceAttendance === null && $joinedDaysAgo >= 3));
         $isExpiringSoon = $current !== null && $current->daysLeft() <= 7;
+        $pendingBalanceCents = $member->relationLoaded('invoices')
+            ? (int) $member->invoices->sum(fn (Invoice $invoice) => max(0, $invoice->amount_cents - (int) ($invoice->payments_sum_amount_cents ?? 0)))
+            : (int) $member->invoices()
+                ->whereIn('status', [InvoiceStatus::Pending->value, InvoiceStatus::Overdue->value])
+                ->withSum('payments', 'amount_cents')
+                ->get()
+                ->sum(fn (Invoice $invoice) => max(0, $invoice->amount_cents - (int) ($invoice->payments_sum_amount_cents ?? 0)));
 
         return [
             'id' => $member->id,
@@ -434,6 +452,8 @@ class MemberController extends Controller
             'document_number' => $member->document_number,
             'email' => $member->email,
             'phone' => $member->phone,
+            'notes' => $member->notes,
+            'pending_balance_cents' => $pendingBalanceCents,
             'status' => $member->status->value,
             'status_label' => $member->status->label(),
             'joined_at' => $member->joined_at?->toDateString(),
@@ -461,7 +481,8 @@ class MemberController extends Controller
                         ->orWhere('last_name', 'like', "%{$search}%")
                         ->orWhere('document_number', 'like', "%{$search}%")
                         ->orWhere('access_code', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%");
+                        ->orWhere('email', 'like', "%{$search}%")
+                        ->orWhere('notes', 'like', "%{$search}%");
                 });
             })
             ->when($status, fn ($query) => $query->where('status', $status))
@@ -500,6 +521,10 @@ class MemberController extends Controller
                     ->where('granted', true)
                     ->where('direction', AccessDirection::In->value)
                     ->where('checked_in_at', '>=', $recentCutoff));
+            })
+            ->when($segment === 'with_debt', function ($query) {
+                $query->whereHas('invoices', fn ($sub) => $sub
+                    ->whereIn('status', [InvoiceStatus::Pending->value, InvoiceStatus::Overdue->value]));
             });
     }
 
@@ -510,6 +535,7 @@ class MemberController extends Controller
             'expiring_soon' => $this->filteredMembersQuery('', '', 'expiring_soon')->count(),
             'expired' => $this->filteredMembersQuery('', '', 'expired')->count(),
             'active_recent' => $this->filteredMembersQuery('', '', 'active_recent')->count(),
+            'with_debt' => $this->filteredMembersQuery('', '', 'with_debt')->count(),
         ];
     }
 

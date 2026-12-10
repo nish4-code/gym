@@ -476,6 +476,12 @@ export default function MembersIndex({
                         count: retention?.active_recent ?? 0,
                         icon: UserCheck,
                     },
+                    {
+                        value: 'with_debt',
+                        label: 'Con deuda',
+                        count: retention?.with_debt ?? 0,
+                        icon: CreditCard,
+                    },
                 ].map((item) => {
                     const Icon = item.icon;
                     const active = segment === item.value;
@@ -522,7 +528,7 @@ export default function MembersIndex({
                     <Input
                         value={search}
                         onChange={(event) => setSearch(event.target.value)}
-                        placeholder="Buscar cliente por código, nombre, documento o correo"
+                        placeholder="Buscar cliente por código, nombre, documento, correo o descripción"
                         className="pl-9"
                     />
                 </form>
@@ -580,17 +586,30 @@ export default function MembersIndex({
                                 {members.data.map((member) => (
                                     <tr key={member.id} className="border-b last:border-0">
                                         <td className="py-3 pr-4">
-                                            <div className="flex items-center gap-1.5">
+                                            <div className="flex flex-wrap items-center gap-1.5">
                                                 {member.access_code && (
                                                     <span className="rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-primary">
                                                         #{member.access_code}
                                                     </span>
                                                 )}
                                                 <p className="font-medium">{member.full_name}</p>
+                                                {member.pending_balance_cents > 0 && (
+                                                    <Badge variant="destructive">
+                                                        Debe {formatCurrency(member.pending_balance_cents)}
+                                                    </Badge>
+                                                )}
                                             </div>
                                             <p className="text-xs text-muted-foreground">
                                                 {member.email ?? member.phone ?? 'Sin contacto'}
                                             </p>
+                                            {member.notes && (
+                                                <p
+                                                    className="mt-0.5 max-w-xs truncate text-xs text-muted-foreground/90"
+                                                    title={member.notes}
+                                                >
+                                                    {member.notes}
+                                                </p>
+                                            )}
                                         </td>
                                         <td className="py-3 pr-4 text-muted-foreground">
                                             {member.document_type_label} {member.document_number}

@@ -554,6 +554,30 @@ export default function MemberShow({
                 ]}
             />
 
+            {member.pending_balance_cents > 0 && (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3">
+                    <div className="flex items-center gap-2.5">
+                        <AlertTriangle className="size-4 shrink-0 text-destructive" />
+                        <div>
+                            <p className="text-sm font-semibold text-destructive">
+                                Saldo pendiente: {formatCurrency(member.pending_balance_cents)}
+                            </p>
+                            {member.notes && (
+                                <p className="text-xs text-muted-foreground">{member.notes}</p>
+                            )}
+                        </div>
+                    </div>
+                    {can_view_billing && (
+                        <Button size="sm" variant="outline" asChild>
+                            <Link href={`/app/invoices?search=${encodeURIComponent(member.document_number)}`}>
+                                <Receipt className="size-4" />
+                                Ver recibos pendientes
+                            </Link>
+                        </Button>
+                    )}
+                </div>
+            )}
+
             <div className="mt-4 grid gap-4 xl:grid-cols-3">
                 <div className="space-y-4 xl:col-span-2">
                     <div className="overflow-hidden rounded-xl border bg-card">
@@ -836,11 +860,11 @@ export default function MemberShow({
 
                     <div className="overflow-hidden rounded-xl border bg-card">
                         <div className="border-b px-4 py-3">
-                            <p className="text-sm font-semibold">Notas internas</p>
+                            <p className="text-sm font-semibold">Descripción y observaciones</p>
                         </div>
                         <div className="p-4">
                             <p className="whitespace-pre-line text-sm text-muted-foreground">
-                                {member.notes || 'Sin notas registradas.'}
+                                {member.notes || 'Sin descripción registrada.'}
                             </p>
                         </div>
                     </div>
