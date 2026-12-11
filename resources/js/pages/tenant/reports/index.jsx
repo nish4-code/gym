@@ -56,6 +56,9 @@ function formatTime(value) {
 }
 
 export default function ReportsIndex({
+    mode,
+    year,
+    years,
     period,
     periods,
     memberStats,
@@ -71,7 +74,15 @@ export default function ReportsIndex({
     show_access,
 }) {
     const changePeriod = (value) => {
-        router.get('/app/reports', { period: value }, { preserveState: true, replace: true });
+        router.get('/app/reports', { mode: 'month', period: value }, { preserveState: true, replace: true });
+    };
+
+    const changeMode = (nextMode, nextYear = year) => {
+        router.get(
+            '/app/reports',
+            nextMode === 'year' ? { mode: 'year', year: nextYear } : { mode: 'month', period: period.value },
+            { preserveState: true, replace: true },
+        );
     };
 
     const metric = show_billing
@@ -93,8 +104,44 @@ export default function ReportsIndex({
                 description="Evolución de socios, cobros, clases y accesos del periodo seleccionado."
                 actions={
                     <>
-                        <div className="space-y-1.5">
-                            <p className="text-xs font-medium text-muted-foreground">Periodo</p>
+                        <div className="inline-flex rounded-lg border bg-card p-0.5 text-xs">
+                            <button
+                                type="button"
+                                onClick={() => changeMode('month')}
+                                className={`rounded-md px-3 py-1.5 font-medium transition-colors ${
+                                    mode !== 'year'
+                                        ? 'bg-primary text-primary-foreground'
+                                        : 'text-muted-foreground hover:text-foreground'
+                                }`}
+                            >
+                                Mensual
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => changeMode('year')}
+                                className={`rounded-md px-3 py-1.5 font-medium transition-colors ${
+                                    mode === 'year'
+                                        ? 'bg-primary text-primary-foreground'
+                                        : 'text-muted-foreground hover:text-foreground'
+                                }`}
+                            >
+                                Anual
+                            </button>
+                        </div>
+
+                        {mode === 'year' ? (
+                            <Select
+                                value={String(year)}
+                                onChange={(event) => changeMode('year', Number(event.target.value))}
+                                className="w-32"
+                            >
+                                {(years ?? [year]).map((item) => (
+                                    <option key={item} value={item}>
+                                        Año {item}
+                                    </option>
+                                ))}
+                            </Select>
+                        ) : (
                             <Select
                                 value={period.value}
                                 onChange={(event) => changePeriod(event.target.value)}
@@ -106,8 +153,16 @@ export default function ReportsIndex({
                                     </option>
                                 ))}
                             </Select>
-                        </div>
+                        )}
                         {show_billing && (
+                            <Button variant="outline" asChild>
+                                <Link href="/app/finances">
+                                    <Wallet className="size-4" />
+                                    Ingresos y gastos
+                                </Link>
+                            </Button>
+                        )}
+                        {show_billing && mode !== 'year' && (
                             <Button variant="outline" asChild>
                                 <a href={`/app/reports/export?period=${period.value}`}>
                                     <Download className="size-4" />

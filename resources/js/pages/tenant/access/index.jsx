@@ -27,7 +27,6 @@ import { useMemberLookup } from '@/hooks/use-member-lookup';
 import { TenantLayout } from '@/layouts/tenant-layout';
 import { AccessResultBadge } from '@/components/class-status-badge';
 import { EmptyState } from '@/components/empty-state';
-import { MetricStrip } from '@/components/metric-strip';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -679,40 +678,7 @@ export default function AccessIndex({
                 </div>
             )}
 
-            <MetricStrip
-                className="mt-4"
-                items={[
-                    {
-                        icon: Users,
-                        label: 'En sala ahora',
-                        value: stats.inside_count,
-                        detail: 'Clientes dentro del gimnasio',
-                        tone: 'primary',
-                    },
-                    {
-                        icon: UserCheck,
-                        label: 'Asistencias del día',
-                        value: stats.total,
-                        detail: `${stats.unique_members} clientes distintos · ${formatDate(filters.date)}`,
-                    },
-                    {
-                        icon: CheckCircle2,
-                        label: 'Permitidos',
-                        value: stats.granted,
-                        detail: 'Con membresía vigente',
-                        tone: 'success',
-                    },
-                    {
-                        icon: ShieldAlert,
-                        label: 'Denegados',
-                        value: stats.denied,
-                        detail: 'Sin membresía o inactivos',
-                        tone: 'danger',
-                    },
-                ]}
-            />
-
-            <div className="mt-4 grid gap-3 rounded-xl border bg-card p-3 sm:grid-cols-[11rem_1fr]">
+            <div className="mt-5 grid gap-3 rounded-xl border bg-card p-3 sm:grid-cols-[11rem_1fr]">
                 <div className="space-y-1.5">
                     <Label htmlFor="access-date">Fecha</Label>
                     <Input

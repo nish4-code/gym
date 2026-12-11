@@ -17,7 +17,6 @@ import {
 import { TenantLayout } from '@/layouts/tenant-layout';
 import { ClassSessionStatusBadge } from '@/components/class-status-badge';
 import { EmptyState } from '@/components/empty-state';
-import { MetricStrip } from '@/components/metric-strip';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -228,70 +227,22 @@ export default function ClassesIndex({
                 title="Agenda de clases"
                 description="Programa sesiones, controla el aforo y registra las reservas de los socios."
                 actions={
-                    <>
-                        {can_view_access && (
-                            <Button variant="outline" asChild>
-                                <Link href="/app/access">
-                                    <DoorOpen className="size-4" />
-                                    Accesos
-                                </Link>
+                    can_manage_classes && (
+                        <>
+                            <Button variant="outline" onClick={openCreate}>
+                                <Plus className="size-4" />
+                                Nueva clase
                             </Button>
-                        )}
-                        <Button variant="outline" asChild>
-                            <Link href="/app/members">
-                                <Users className="size-4" />
-                                Socios
-                            </Link>
-                        </Button>
-                        {can_manage_classes && (
-                            <>
-                                <Button variant="outline" onClick={openCreate}>
-                                    <Plus className="size-4" />
-                                    Nueva clase
-                                </Button>
-                                <Button onClick={openSession} disabled={classes.length === 0}>
-                                    <CalendarDays className="size-4" />
-                                    Programar sesión
-                                </Button>
-                            </>
-                        )}
-                    </>
+                            <Button onClick={openSession} disabled={classes.length === 0}>
+                                <CalendarDays className="size-4" />
+                                Programar sesión
+                            </Button>
+                        </>
+                    )
                 }
             />
 
-            <MetricStrip
-                className="mt-6"
-                items={[
-                    {
-                        icon: CalendarDays,
-                        label: 'Sesiones hoy',
-                        value: stats.today_sessions,
-                        detail: 'Programadas para el día',
-                    },
-                    {
-                        icon: UserCheck,
-                        label: 'Reservas hoy',
-                        value: stats.today_bookings,
-                        detail: `${stats.today_capacity} plazas ofertadas`,
-                        tone: 'success',
-                    },
-                    {
-                        icon: TrendingUp,
-                        label: 'Ocupación',
-                        value: `${stats.occupancy}%`,
-                        detail: 'Reservas sobre aforo de hoy',
-                        tone: 'warning',
-                    },
-                    {
-                        icon: Dumbbell,
-                        label: 'Clases activas',
-                        value: stats.active_classes,
-                        detail: `${stats.week_sessions} sesiones en la semana`,
-                    },
-                ]}
-            />
-
-            <div className="mt-4 flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3">
+            <div className="mt-5 flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3">
                 <div className="space-y-1.5">
                     <Label htmlFor="filter-date">Semana desde</Label>
                     <Input

@@ -3,26 +3,27 @@ import { useMemo, useState } from 'react';
 import {
     Banknote,
     CreditCard,
+    Eye,
     Landmark,
     Minus,
     Package,
     PackagePlus,
     Pencil,
     Plus,
-    Receipt,
     Search,
     ShoppingBag,
     ShoppingCart,
     Smartphone,
     Split,
     Trash2,
-    TrendingUp,
     Wallet,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { TenantLayout } from '@/layouts/tenant-layout';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EmptyState } from '@/components/empty-state';
-import { MetricStrip } from '@/components/metric-strip';
 import { PageHeader } from '@/components/page-header';
+import { buildPosReceipt, ReceiptActions } from '@/components/receipt-actions';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -117,6 +118,9 @@ export default function PosIndex({
     const [submittingSale, setSubmittingSale] = useState(false);
     const [productOpen, setProductOpen] = useState(false);
     const [editingProduct, setEditingProduct] = useState(null);
+    const [detailSale, setDetailSale] = useState(null);
+    const [confirmSaleOpen, setConfirmSaleOpen] = useState(false);
+    const [pendingSalePayload, setPendingSalePayload] = useState(null);
 
     const productForm = useForm({
         name: '',
@@ -291,11 +295,22 @@ export default function PosIndex({
             payload.method = singleMethod;
         }
 
+        setPendingSalePayload(payload);
+        setConfirmSaleOpen(true);
+    };
+
+    const confirmAndSubmitSale = () => {
+        if (!pendingSalePayload) {
+            return;
+        }
+
         setSubmittingSale(true);
 
-        router.post('/app/pos/sales', payload, {
+        router.post('/app/pos/sales', pendingSalePayload, {
             preserveScroll: true,
-            onSuccess: () => {
+            onSuccess: (page) => {
+                setConfirmSaleOpen(false);
+                setPendingSalePayload(null);
                 setCart([]);
                 setSelectedMember(null);
                 setReference('');
@@ -305,8 +320,13 @@ export default function PosIndex({
                     { method: 'cash', amount: '' },
                     { method: 'yape', amount: '' },
                 ]);
+                const newestSale = page?.props?.sales?.data?.[0];
+                if (newestSale) {
+                    toast.success(`Venta ${newestSale.number} registrada.`);
+                }
             },
             onError: (errors) => {
+                setConfirmSaleOpen(false);
                 setCartError(errors.items || errors.payments || errors.method || 'No se pudo completar la venta.');
             },
             onFinish: () => setSubmittingSale(false),
@@ -371,24 +391,10 @@ export default function PosIndex({
             <PageHeader
                 icon={ShoppingBag}
                 eyebrow="Cobros y ventas"
-                title="Punto de venta e ingresos"
-                description="Vende agua, suplementos, accesorios o pases diarios con descuento automático de stock y control consolidado de ingresos."
+                title="Punto de venta"
+                description="Vende agua, suplementos, accesorios o pases diarios con descuento automático de stock."
                 actions={
                     <>
-                        <Button variant="outline" asChild>
-                            <Link href="/app/invoices">
-                                <Receipt className="size-4" />
-                                Cobros de membresías
-                            </Link>
-                        </Button>
-                        {can_manage_cash && (
-                            <Button variant="outline" asChild>
-                                <Link href="/app/cash">
-                                    <Wallet className="size-4" />
-                                    {cash_open ? 'Caja abierta' : 'Abrir caja'}
-                                </Link>
-                            </Button>
-                        )}
                         {can_manage_products && (
                             <Button
                                 variant="outline"
@@ -411,66 +417,7 @@ export default function PosIndex({
                 }
             />
 
-            <MetricStrip
-                className="mt-6"
-                items={[
-                    {
-                        icon: TrendingUp,
-                        label: 'Ingresos de hoy',
-                        value: formatCurrency(income_summary.today_total_cents),
-                        detail: `Membresías ${formatCurrency(income_summary.today_memberships_cents)} · POS ${formatCurrency(income_summary.today_pos_cents)}`,
-                        tone: 'success',
-                    },
-                    {
-                        icon: Banknote,
-                        label: 'Ingresos del mes',
-                        value: formatCurrency(income_summary.month_total_cents),
-                        detail: 'Total consolidado del mes',
-                        tone: 'primary',
-                    },
-                    {
-                        icon: Receipt,
-                        label: 'Membresías (mes)',
-                        value: formatCurrency(income_summary.month_memberships_cents),
-                        detail: 'Pagos de planes de clientes',
-                    },
-                    {
-                        icon: ShoppingBag,
-                        label: 'Ventas POS (mes)',
-                        value: formatCurrency(income_summary.month_pos_cents),
-                        detail: 'Productos vendidos en recepción',
-                    },
-                ]}
-            />
-
-            <div className="mt-4 rounded-xl border bg-card p-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        Control de ingresos por método de pago (mes actual)
-                    </p>
-                    <span className="text-xs text-muted-foreground">Incluye membresías y ventas POS</span>
-                </div>
-                <div className="mt-2.5 grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
-                    {income_summary.by_method.map((item) => {
-                        const Icon = methodIcons[item.method] ?? Wallet;
-
-                        return (
-                            <div key={item.method} className="rounded-lg border bg-muted/25 px-3 py-2">
-                                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                    <Icon className="size-3.5 text-primary" />
-                                    <span>{item.label}</span>
-                                </div>
-                                <p className="mt-1 text-sm font-semibold">{formatCurrency(item.month_cents)}</p>
-                                <p className="text-[11px] text-muted-foreground">
-                                    Hoy: {formatCurrency(item.today_cents)}
-                                </p>
-                            </div>
-                        );
-                    })}
-                </div>
-            </div>
-
-            <div className="mt-4 grid gap-4 xl:grid-cols-3">
+            <div className="mt-5 grid gap-4 xl:grid-cols-3">
                 <div className="space-y-4 xl:col-span-2">
                     <div className="rounded-xl border bg-card p-4">
                         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -908,7 +855,8 @@ export default function PosIndex({
                                     <th className="pb-3 pr-4 font-medium">Productos</th>
                                     <th className="pb-3 pr-4 font-medium">Método</th>
                                     <th className="pb-3 pr-4 font-medium">Total</th>
-                                    <th className="pb-3 font-medium">Atendido por</th>
+                                    <th className="pb-3 pr-4 font-medium">Atendido por</th>
+                                    <th className="pb-3 text-right font-medium">Acciones</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -935,7 +883,22 @@ export default function PosIndex({
                                             )}
                                         </td>
                                         <td className="py-3 pr-4 font-semibold">{formatCurrency(sale.total_cents)}</td>
-                                        <td className="py-3 text-muted-foreground">{sale.user_name || 'Sistema'}</td>
+                                        <td className="py-3 pr-4 text-muted-foreground">{sale.user_name || 'Sistema'}</td>
+                                        <td className="py-3">
+                                            <div className="flex justify-end gap-1.5">
+                                                <ReceiptActions receipt={buildPosReceipt(sale)} />
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="icon"
+                                                    onClick={() => setDetailSale(sale)}
+                                                    aria-label={`Ver detalle de ${sale.number}`}
+                                                    title="Ver detalle"
+                                                >
+                                                    <Eye className="size-4" />
+                                                </Button>
+                                            </div>
+                                        </td>
                                     </tr>
                                 ))}
                             </tbody>
@@ -1097,6 +1060,59 @@ export default function PosIndex({
                             </Button>
                         </DialogFooter>
                     </form>
+                </DialogContent>
+            </Dialog>
+            <ConfirmDialog
+                open={confirmSaleOpen}
+                onOpenChange={setConfirmSaleOpen}
+                variant="default"
+                title="Confirmar venta"
+                description={`Vas a cobrar ${formatCurrency(cartTotalCents)} por ${cart.reduce((sum, item) => sum + item.quantity, 0)} producto(s). Se descontara el stock automaticamente.`}
+                confirmLabel={`Si, cobrar ${formatCurrency(cartTotalCents)}`}
+                processing={submittingSale}
+                onConfirm={confirmAndSubmitSale}
+            />
+
+            <Dialog open={Boolean(detailSale)} onOpenChange={(open) => !open && setDetailSale(null)}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>Venta {detailSale?.number}</DialogTitle>
+                        <DialogDescription>
+                            {detailSale ? formatDateTime(detailSale.sold_at) : ''} ·{' '}
+                            {detailSale?.member_name || 'Cliente de paso'}
+                        </DialogDescription>
+                    </DialogHeader>
+                    {detailSale && (
+                        <div className="space-y-4 text-sm">
+                            <div className="divide-y rounded-lg border">
+                                {detailSale.items.map((item, idx) => (
+                                    <div key={idx} className="flex items-center justify-between gap-2 px-3 py-2">
+                                        <div>
+                                            <p className="font-medium">{item.product_name}</p>
+                                            <p className="text-xs text-muted-foreground">
+                                                {item.quantity} x {formatCurrency(item.unit_price_cents)}
+                                            </p>
+                                        </div>
+                                        <span className="font-semibold">{formatCurrency(item.subtotal_cents)}</span>
+                                    </div>
+                                ))}
+                            </div>
+                            <div className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5">
+                                <span className="text-xs text-muted-foreground">
+                                    Método: <strong className="text-foreground">{detailSale.payment_method_label}</strong>
+                                </span>
+                                <span className="text-base font-bold">{formatCurrency(detailSale.total_cents)}</span>
+                            </div>
+                            <DialogFooter className="flex items-center justify-between sm:justify-between">
+                                <div className="flex items-center gap-1.5">
+                                    <ReceiptActions receipt={buildPosReceipt(detailSale)} />
+                                </div>
+                                <Button type="button" variant="outline" onClick={() => setDetailSale(null)}>
+                                    Cerrar
+                                </Button>
+                            </DialogFooter>
+                        </div>
+                    )}
                 </DialogContent>
             </Dialog>
         </TenantLayout>

@@ -5,6 +5,7 @@ import {
     AlertTriangle,
     ArrowLeft,
     ArrowRight,
+    Banknote,
     CalendarClock,
     Check,
     Clock,
@@ -22,7 +23,6 @@ import {
 } from 'lucide-react';
 import { TenantLayout } from '@/layouts/tenant-layout';
 import { MemberStatusBadge } from '@/components/member-status-badge';
-import { MetricStrip } from '@/components/metric-strip';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -393,14 +393,6 @@ export default function MembersIndex({
                                 Exportar
                             </a>
                         </Button>
-                        {can_manage_plans && (
-                            <Button variant="outline" asChild>
-                                <Link href="/app/membership-plans">
-                                    <CreditCard className="size-4" />
-                                    Planes y precios
-                                </Link>
-                            </Button>
-                        )}
                         {can_create ? (
                             <Button onClick={openCreate}>
                                 <UserPlus className="size-4" />
@@ -416,40 +408,7 @@ export default function MembersIndex({
                 }
             />
 
-            <MetricStrip
-                className="mt-6"
-                items={[
-                    {
-                        icon: Users,
-                        label: 'Total clientes',
-                        value: usage.total,
-                        detail: `${usage.active} activos en el gimnasio`,
-                    },
-                    {
-                        icon: AlertTriangle,
-                        label: '3+ días sin asistir',
-                        value: retention?.absent_3_days ?? 0,
-                        detail: 'Con plan vigente, gestionar retención',
-                        tone: (retention?.absent_3_days ?? 0) > 0 ? 'warning' : 'success',
-                    },
-                    {
-                        icon: Clock,
-                        label: 'Proximos a vencer',
-                        value: retention?.expiring_soon ?? 0,
-                        detail: 'Vencen en los proximos 7 días',
-                        tone: (retention?.expiring_soon ?? 0) > 0 ? 'warning' : 'success',
-                    },
-                    {
-                        icon: CalendarClock,
-                        label: 'Capacidad del plan',
-                        value: usage.limit ? `${usage.total} / ${usage.limit}` : usage.total,
-                        detail: usage.limit ? `${percent}% utilizado` : 'Sin limite configurado',
-                        tone: percent >= 90 ? 'warning' : 'primary',
-                    },
-                ]}
-            />
-
-            <div className="mt-4 flex flex-wrap items-center gap-2">
+            <div className="mt-5 flex flex-wrap items-center gap-2">
                 {[
                     { value: '', label: 'Todos', count: usage.total, icon: Users },
                     {
@@ -584,7 +543,17 @@ export default function MembersIndex({
                             </thead>
                             <tbody>
                                 {members.data.map((member) => (
-                                    <tr key={member.id} className="border-b last:border-0">
+                                    <tr
+                                        key={member.id}
+                                        className={cn(
+                                            'border-b last:border-0 transition-colors',
+                                            member.pending_balance_cents > 0
+                                                ? 'bg-rose-500/5'
+                                                : member.is_expiring_soon
+                                                  ? 'bg-amber-500/8'
+                                                  : '',
+                                        )}
+                                    >
                                         <td className="py-3 pr-4">
                                             <div className="flex flex-wrap items-center gap-1.5">
                                                 {member.access_code && (
@@ -625,7 +594,13 @@ export default function MembersIndex({
                                                             {member.current_membership.plan_name}
                                                         </p>
                                                         {member.is_expiring_soon && (
-                                                            <Badge variant="warning">
+                                                            <Badge
+                                                                variant={
+                                                                    member.current_membership.days_left <= 2
+                                                                        ? 'destructive'
+                                                                        : 'warning'
+                                                                }
+                                                            >
                                                                 {member.current_membership.days_left === 0
                                                                     ? 'Vence hoy'
                                                                     : `Vence en ${member.current_membership.days_left}d`}
@@ -655,6 +630,27 @@ export default function MembersIndex({
                                         </td>
                                         <td className="py-3">
                                             <div className="flex justify-end gap-1.5">
+                                                {member.pending_balance_cents > 0 ? (
+                                                    <Button size="icon" asChild>
+                                                        <Link
+                                                            href={`/app/invoices?member_id=${member.id}`}
+                                                            aria-label={`Cobrar saldo pendiente de ${member.full_name}`}
+                                                            title="Cobrar saldo pendiente"
+                                                        >
+                                                            <Banknote className="size-4" />
+                                                        </Link>
+                                                    </Button>
+                                                ) : (
+                                                    <Button
+                                                        variant="outline"
+                                                        size="icon"
+                                                        disabled
+                                                        aria-label="Sin saldo pendiente"
+                                                        title="Sin saldo pendiente"
+                                                    >
+                                                        <Banknote className="size-4" />
+                                                    </Button>
+                                                )}
                                                 {buildWhatsappUrl(member) ? (
                                                     <Button variant="outline" size="icon" asChild>
                                                         <a

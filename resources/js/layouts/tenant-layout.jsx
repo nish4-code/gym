@@ -22,6 +22,7 @@ import {
     Search,
     ShieldCheck,
     ShoppingBag,
+    TrendingUp,
     Users,
     Wallet,
     Wrench,
@@ -182,6 +183,8 @@ function buildNavGroups(tenant, permissions) {
                     permissions.view_billing && { label: 'Cobros', href: '/app/invoices', icon: Wallet },
                 modules.includes('payments') &&
                     permissions.view_billing && { label: 'Punto de venta', href: '/app/pos', icon: ShoppingBag },
+                modules.includes('payments') &&
+                    permissions.view_billing && { label: 'Ingresos y gastos', href: '/app/finances', icon: TrendingUp },
                 modules.includes('classes') &&
                     permissions.view_classes && { label: 'Clases', href: '/app/classes', icon: CalendarCheck },
                 modules.includes('access') &&

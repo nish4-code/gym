@@ -13,9 +13,12 @@ import {
 } from 'lucide-react';
 import { TenantLayout } from '@/layouts/tenant-layout';
 import { InvoiceStatusBadge } from '@/components/billing-status-badge';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EmptyState } from '@/components/empty-state';
 import { MetricStrip } from '@/components/metric-strip';
 import { PageHeader } from '@/components/page-header';
+import { QuickPayDialog } from '@/components/quick-pay-dialog';
+import { buildInvoiceReceipt, ReceiptActions } from '@/components/receipt-actions';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -34,6 +37,7 @@ import { formatCurrency, formatDate, formatDateTime } from '@/lib/format';
 export default function InvoiceShow({ invoice, payments, methods, can_manage, can_cancel }) {
     const [cancelConfirm, setCancelConfirm] = useState(false);
     const [paymentOpen, setPaymentOpen] = useState(false);
+    const [receiptOpen, setReceiptOpen] = useState(false);
 
     const form = useForm({
         amount: invoice.balance_cents > 0 ? (invoice.balance_cents / 100).toFixed(2) : '',
@@ -98,6 +102,10 @@ export default function InvoiceShow({ invoice, payments, methods, can_manage, ca
                 meta={<InvoiceStatusBadge status={invoice.status} label={invoice.status_label} />}
                 actions={
                     <>
+                        <ReceiptActions
+                            receipt={buildInvoiceReceipt(invoice, payments)}
+                            disabled={invoice.status === 'cancelled'}
+                        />
                         {can_manage && invoice.is_payable && (
                             <Button variant="outline" onClick={sendReminder}>
                                 <BellRing className="size-4" />
@@ -110,23 +118,12 @@ export default function InvoiceShow({ invoice, payments, methods, can_manage, ca
                                 Registrar cobro
                             </Button>
                         )}
-                        {can_cancel &&
-                            invoice.is_payable &&
-                            (cancelConfirm ? (
-                                <>
-                                    <Button variant="destructive" onClick={cancelInvoice}>
-                                        Confirmar anulación
-                                    </Button>
-                                    <Button variant="ghost" onClick={() => setCancelConfirm(false)}>
-                                        Cancelar
-                                    </Button>
-                                </>
-                            ) : (
-                                <Button variant="outline" onClick={() => setCancelConfirm(true)}>
-                                    <Trash2 className="size-4" />
-                                    Anular recibo
-                                </Button>
-                            ))}
+                        {can_cancel && invoice.is_payable && (
+                            <Button variant="outline" onClick={() => setCancelConfirm(true)}>
+                                <Trash2 className="size-4" />
+                                Anular recibo
+                            </Button>
+                        )}
                     </>
                 }
             />
@@ -324,80 +321,22 @@ export default function InvoiceShow({ invoice, payments, methods, can_manage, ca
                 </div>
             </div>
 
-            <Dialog open={paymentOpen} onOpenChange={setPaymentOpen}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Registrar cobro</DialogTitle>
-                        <DialogDescription>
-                            Saldo pendiente {formatCurrency(invoice.balance_cents)}.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <form onSubmit={submitPayment} className="space-y-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="amount">Importe (S/)</Label>
-                            <Input
-                                id="amount"
-                                type="number"
-                                min="0.01"
-                                step="0.01"
-                                value={form.data.amount}
-                                onChange={(event) => form.setData('amount', event.target.value)}
-                            />
-                            {form.errors.amount_cents && (
-                                <p className="text-xs text-destructive">{form.errors.amount_cents}</p>
-                            )}
-                        </div>
+            <QuickPayDialog
+                invoice={paymentOpen ? { ...invoice, payments_summary: payments } : null}
+                methods={methods ?? []}
+                onClose={() => setPaymentOpen(false)}
+                onOpenReceipt={() => setReceiptOpen(true)}
+            />
 
-                        <div className="space-y-2">
-                            <Label htmlFor="method">Método</Label>
-                            <Select
-                                id="method"
-                                value={form.data.method}
-                                onChange={(event) => form.setData('method', event.target.value)}
-                            >
-                                {methods.map((method) => (
-                                    <option key={method.value} value={method.value}>
-                                        {method.label}
-                                    </option>
-                                ))}
-                            </Select>
-                            {form.errors.method && (
-                                <p className="text-xs text-destructive">{form.errors.method}</p>
-                            )}
-                        </div>
+            <ConfirmDialog
+                open={cancelConfirm}
+                onOpenChange={setCancelConfirm}
+                title={`Anular recibo ${invoice.number}`}
+                description="Esta accion anulara el recibo pendiente y ya no podra recibir cobros. Deseas continuar?"
+                confirmLabel="Si, anular recibo"
+                onConfirm={cancelInvoice}
+            />
 
-                        <div className="space-y-2">
-                            <Label htmlFor="reference">Referencia</Label>
-                            <Input
-                                id="reference"
-                                value={form.data.reference}
-                                onChange={(event) => form.setData('reference', event.target.value)}
-                                placeholder="Opcional"
-                            />
-                        </div>
-
-                        <div className="space-y-2">
-                            <Label htmlFor="notes">Notas</Label>
-                            <Textarea
-                                id="notes"
-                                value={form.data.notes}
-                                onChange={(event) => form.setData('notes', event.target.value)}
-                                placeholder="Observaciones del cobro"
-                            />
-                        </div>
-
-                        <DialogFooter>
-                            <Button type="button" variant="ghost" onClick={() => setPaymentOpen(false)}>
-                                Cancelar
-                            </Button>
-                            <Button type="submit" disabled={form.processing}>
-                                <Banknote className="size-4" />
-                                Registrar pago
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
-            </Dialog>
         </TenantLayout>
     );
 }

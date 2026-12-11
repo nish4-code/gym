@@ -14,7 +14,6 @@ import {
 } from 'lucide-react';
 import { TenantLayout } from '@/layouts/tenant-layout';
 import { EmptyState } from '@/components/empty-state';
-import { MetricStrip } from '@/components/metric-strip';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -215,7 +214,7 @@ export default function AnnouncementsIndex({ announcements, stats, audiences, ca
                 icon={Megaphone}
                 eyebrow="Comunicación interna"
                 title="Avisos del gimnasio"
-                description="Publica comunicados para el personal y los socios, fija los importantes y archiva los obsoletos."
+                description="Publica comunicados para el personal y los clientes, fija los importantes y archiva los obsoletos."
                 actions={
                     can_manage && (
                         <Button onClick={openCreate}>
@@ -224,38 +223,6 @@ export default function AnnouncementsIndex({ announcements, stats, audiences, ca
                         </Button>
                     )
                 }
-            />
-
-            <MetricStrip
-                className="mt-6"
-                items={[
-                    {
-                        icon: Megaphone,
-                        label: 'Publicados',
-                        value: stats.published,
-                        detail: 'Visibles para su audiencia',
-                        tone: 'success',
-                    },
-                    {
-                        icon: Pin,
-                        label: 'Destacados',
-                        value: stats.pinned,
-                        detail: 'Fijados al inicio del tablon',
-                        tone: 'warning',
-                    },
-                    {
-                        icon: FileText,
-                        label: 'Borradores',
-                        value: stats.drafts,
-                        detail: 'Pendientes de publicar',
-                    },
-                    {
-                        icon: Archive,
-                        label: 'Archivados',
-                        value: stats.archived,
-                        detail: 'Fuera del tablon activo',
-                    },
-                ]}
             />
 
             <div className="mt-4 grid gap-4 xl:grid-cols-3">
@@ -314,61 +281,71 @@ export default function AnnouncementsIndex({ announcements, stats, audiences, ca
                                                     : ''}
                                             </p>
                                         </div>
-                                        {can_manage && (
-                                            <div className="flex flex-wrap items-center gap-2">
-                                                {announcement.status !== 'published' && (
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                            <Button
+                                                variant="outline"
+                                                size="icon"
+                                                disabled={!can_manage || announcement.status === 'published'}
+                                                onClick={() => publish(announcement.id)}
+                                                aria-label={`Publicar ${announcement.title}`}
+                                                title={
+                                                    announcement.status === 'published' ? 'Ya publicado' : 'Publicar'
+                                                }
+                                            >
+                                                <CheckCircle2 className="size-4" />
+                                            </Button>
+                                            <Button
+                                                variant="outline"
+                                                size="icon"
+                                                disabled={!can_manage || announcement.status === 'archived'}
+                                                onClick={() => archive(announcement.id)}
+                                                aria-label={`Archivar ${announcement.title}`}
+                                                title={
+                                                    announcement.status === 'archived' ? 'Ya archivado' : 'Archivar'
+                                                }
+                                            >
+                                                <Archive className="size-4" />
+                                            </Button>
+                                            <Button
+                                                variant="outline"
+                                                size="icon"
+                                                disabled={!can_manage}
+                                                onClick={() => openEdit(announcement)}
+                                                aria-label={`Editar ${announcement.title}`}
+                                                title="Editar aviso"
+                                            >
+                                                <Pencil className="size-4" />
+                                            </Button>
+                                            {deleteId === announcement.id ? (
+                                                <>
                                                     <Button
-                                                        variant="outline"
+                                                        variant="destructive"
                                                         size="sm"
-                                                        onClick={() => publish(announcement.id)}
+                                                        onClick={() => remove(announcement.id)}
                                                     >
-                                                        <CheckCircle2 className="size-3.5" />
-                                                        Publicar
+                                                        Confirmar
                                                     </Button>
-                                                )}
-                                                {announcement.status !== 'archived' && (
                                                     <Button
                                                         variant="ghost"
                                                         size="sm"
-                                                        onClick={() => archive(announcement.id)}
+                                                        onClick={() => setDeleteId(null)}
                                                     >
-                                                        <Archive className="size-3.5" />
-                                                        Archivar
+                                                        Cancelar
                                                     </Button>
-                                                )}
-                                                <Button variant="ghost" size="sm" onClick={() => openEdit(announcement)}>
-                                                    <Pencil className="size-3.5" />
-                                                    Editar
+                                                </>
+                                            ) : (
+                                                <Button
+                                                    variant="outline"
+                                                    size="icon"
+                                                    disabled={!can_manage}
+                                                    aria-label={`Eliminar ${announcement.title}`}
+                                                    title="Eliminar aviso"
+                                                    onClick={() => setDeleteId(announcement.id)}
+                                                >
+                                                    <Trash2 className="size-4" />
                                                 </Button>
-                                                {deleteId === announcement.id ? (
-                                                    <>
-                                                        <Button
-                                                            variant="destructive"
-                                                            size="sm"
-                                                            onClick={() => remove(announcement.id)}
-                                                        >
-                                                            Confirmar
-                                                        </Button>
-                                                        <Button
-                                                            variant="ghost"
-                                                            size="sm"
-                                                            onClick={() => setDeleteId(null)}
-                                                        >
-                                                            Cancelar
-                                                        </Button>
-                                                    </>
-                                                ) : (
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        aria-label={`Eliminar ${announcement.title}`}
-                                                        onClick={() => setDeleteId(announcement.id)}
-                                                    >
-                                                        <Trash2 className="size-4" />
-                                                    </Button>
-                                                )}
-                                            </div>
-                                        )}
+                                            )}
+                                        </div>
                                     </div>
                                     <p className="mt-3 whitespace-pre-line text-sm text-muted-foreground">
                                         {announcement.body}

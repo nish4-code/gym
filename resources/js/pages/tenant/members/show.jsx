@@ -28,8 +28,8 @@ import {
 } from 'lucide-react';
 import { TenantLayout } from '@/layouts/tenant-layout';
 import { MemberStatusBadge, MembershipStatusBadge } from '@/components/member-status-badge';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EmptyState } from '@/components/empty-state';
-import { MetricStrip } from '@/components/metric-strip';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -498,64 +498,23 @@ export default function MemberShow({
                                 {current_membership || last_membership ? 'Renovar suscripción' : 'Asignar plan'}
                             </Button>
                         )}
-                        {can_delete &&
-                            (deleteConfirm ? (
-                                <>
-                                    <Button variant="destructive" onClick={removeMember}>
-                                        Confirmar baja
-                                    </Button>
-                                    <Button variant="ghost" onClick={() => setDeleteConfirm(false)}>
-                                        Cancelar
-                                    </Button>
-                                </>
-                            ) : (
-                                <Button variant="outline" onClick={() => setDeleteConfirm(true)}>
-                                    <Trash2 className="size-4" />
-                                    Dar de baja
-                                </Button>
-                            ))}
+                        {can_delete && (
+                            <Button
+                                variant="outline"
+                                size="icon"
+                                onClick={() => setDeleteConfirm(true)}
+                                aria-label="Dar de baja al cliente"
+                                title="Dar de baja al cliente"
+                            >
+                                <Trash2 className="size-4 text-destructive" />
+                            </Button>
+                        )}
                     </>
                 }
             />
 
-            <MetricStrip
-                className="mt-6"
-                items={[
-                    {
-                        icon: UserCheck,
-                        label: 'Estado',
-                        value: member.status_label,
-                        detail: `Alta ${formatDate(member.joined_at)}`,
-                    },
-                    {
-                        icon: CreditCard,
-                        label: 'Plan actual',
-                        value: current_membership?.plan_name ?? 'Sin membresía',
-                        detail: current_membership
-                            ? formatCurrency(current_membership.price_cents)
-                            : 'Asigna un plan',
-                    },
-                    {
-                        icon: CalendarClock,
-                        label: 'Vencimiento',
-                        value: current_membership ? formatDate(current_membership.ends_on) : 'Sin fecha',
-                        detail: current_membership
-                            ? `Desde ${formatDate(current_membership.starts_on)}`
-                            : 'Sin periodo activo',
-                        tone: 'warning',
-                    },
-                    {
-                        icon: CalendarDays,
-                        label: 'Días restantes',
-                        value: current_membership ? current_membership.days_left : 0,
-                        detail: current_membership ? 'Hasta el vencimiento' : 'Sin membresía vigente',
-                        tone: 'success',
-                    },
-                ]}
-            />
-
             {member.pending_balance_cents > 0 && (
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3">
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3">
                     <div className="flex items-center gap-2.5">
                         <AlertTriangle className="size-4 shrink-0 text-destructive" />
                         <div>
@@ -578,46 +537,62 @@ export default function MemberShow({
                 </div>
             )}
 
-            <div className="mt-4 grid gap-4 xl:grid-cols-3">
+            <div className="mt-5 grid gap-4 xl:grid-cols-3">
                 <div className="space-y-4 xl:col-span-2">
                     <div className="overflow-hidden rounded-xl border bg-card">
                         <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
-                            <div>
-                                <p className="flex items-center gap-2 text-sm font-semibold">
-                                    <CreditCard className="size-4 text-primary" />
-                                    Membresía actual
-                                </p>
-                                <p className="mt-0.5 text-xs text-muted-foreground">
-                                    Periodo vigente o última membresía registrada.
-                                </p>
+                            <div className="flex items-center gap-2">
+                                <CreditCard className="size-4 text-primary" />
+                                <p className="text-sm font-semibold">Membresía</p>
+                                {current_membership && (
+                                    <MembershipStatusBadge
+                                        status={current_membership.status}
+                                        label={current_membership.status_label}
+                                    />
+                                )}
                             </div>
-                            {current_membership && (
-                                <MembershipStatusBadge
-                                    status={current_membership.status}
-                                    label={current_membership.status_label}
-                                />
+                            {current_membership && can_manage_memberships && (
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-7 text-xs text-muted-foreground hover:text-destructive"
+                                    onClick={() => setCancelConfirm(true)}
+                                >
+                                    <Trash2 className="size-3.5" />
+                                    Anular plan
+                                </Button>
                             )}
                         </div>
                         <div className="p-4">
                             {current_membership ? (
                                 <div className="space-y-4">
-                                    <dl className="grid gap-3 sm:grid-cols-3">
-                                        <div className="rounded-lg border bg-muted/30 p-3">
-                                            <dt className="text-xs text-muted-foreground">Plan</dt>
-                                            <dd className="mt-1 text-sm font-medium">
+                                    <dl className="grid gap-3 sm:grid-cols-4">
+                                        <div className="rounded-lg border bg-muted/25 p-3">
+                                            <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">Plan</dt>
+                                            <dd className="mt-1 text-sm font-semibold">
                                                 {current_membership.plan_name}
                                             </dd>
+                                            <dd className="text-xs text-muted-foreground">
+                                                {formatCurrency(current_membership.price_cents)}
+                                            </dd>
                                         </div>
-                                        <div className="rounded-lg border bg-muted/30 p-3">
-                                            <dt className="text-xs text-muted-foreground">Inicio</dt>
-                                            <dd className="mt-1 text-sm font-medium">
+                                        <div className="rounded-lg border bg-muted/25 p-3">
+                                            <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">Inicio</dt>
+                                            <dd className="mt-1 text-sm font-semibold">
                                                 {formatDate(current_membership.starts_on)}
                                             </dd>
                                         </div>
-                                        <div className="rounded-lg border bg-muted/30 p-3">
-                                            <dt className="text-xs text-muted-foreground">Fin</dt>
-                                            <dd className="mt-1 text-sm font-medium">
+                                        <div className="rounded-lg border bg-muted/25 p-3">
+                                            <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">Vence</dt>
+                                            <dd className="mt-1 text-sm font-semibold">
                                                 {formatDate(current_membership.ends_on)}
+                                            </dd>
+                                        </div>
+                                        <div className="rounded-lg border bg-muted/25 p-3">
+                                            <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">Restan</dt>
+                                            <dd className="mt-1 text-sm font-semibold text-primary">
+                                                {current_membership.days_left}{' '}
+                                                {current_membership.days_left === 1 ? 'día' : 'días'}
                                             </dd>
                                         </div>
                                     </dl>
@@ -689,27 +664,6 @@ export default function MemberShow({
                                             </div>
                                         </div>
                                     )}
-
-                                    {can_manage_memberships &&
-                                        (cancelConfirm ? (
-                                            <div className="flex flex-wrap items-center gap-2">
-                                                <Button variant="destructive" size="sm" onClick={cancelMembership}>
-                                                    Confirmar cancelación
-                                                </Button>
-                                                <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    onClick={() => setCancelConfirm(false)}
-                                                >
-                                                    Volver
-                                                </Button>
-                                            </div>
-                                        ) : (
-                                            <Button variant="outline" size="sm" onClick={() => setCancelConfirm(true)}>
-                                                <Trash2 className="size-3.5" />
-                                                Cancelar membresía
-                                            </Button>
-                                        ))}
                                 </div>
                             ) : last_membership ? (
                                 <div className="rounded-xl border border-rose-500/30 bg-rose-500/8 p-4">
@@ -822,61 +776,50 @@ export default function MemberShow({
                 <div className="space-y-4">
                     <div className="overflow-hidden rounded-xl border bg-card">
                         <div className="border-b px-4 py-3">
-                            <p className="text-sm font-semibold">Contacto</p>
-                            <p className="mt-0.5 text-xs text-muted-foreground">
-                                Datos para avisos y comunicación.
-                            </p>
+                            <p className="text-sm font-semibold">Datos del cliente</p>
                         </div>
-                        <div className="space-y-4 p-4">
-                            <DataRow icon={Mail} label="Correo" value={member.email} />
-                            <DataRow icon={Phone} label="Teléfono" value={member.phone} />
-                            <DataRow icon={MapPin} label="Dirección" value={member.address} />
-                            <DataRow
-                                icon={CalendarDays}
-                                label="Nacimiento"
-                                value={member.birthdate ? formatDate(member.birthdate) : null}
-                            />
+                        <div className="divide-y">
+                            <div className="space-y-3.5 p-4">
+                                <DataRow icon={Mail} label="Correo" value={member.email} />
+                                <DataRow icon={Phone} label="Teléfono" value={member.phone} />
+                                <DataRow icon={MapPin} label="Dirección" value={member.address} />
+                                <DataRow
+                                    icon={CalendarDays}
+                                    label="Nacimiento"
+                                    value={member.birthdate ? formatDate(member.birthdate) : null}
+                                />
+                            </div>
+                            {(member.emergency_contact_name || member.emergency_contact_phone) && (
+                                <div className="space-y-3 p-4">
+                                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                                        Contacto de emergencia
+                                    </p>
+                                    <DataRow
+                                        icon={AlertTriangle}
+                                        label="Persona"
+                                        value={member.emergency_contact_name}
+                                    />
+                                    <DataRow
+                                        icon={Phone}
+                                        label="Teléfono"
+                                        value={member.emergency_contact_phone}
+                                    />
+                                </div>
+                            )}
+                            {member.notes && (
+                                <div className="p-4">
+                                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                                        Observaciones
+                                    </p>
+                                    <p className="mt-1.5 whitespace-pre-line text-sm text-muted-foreground">
+                                        {member.notes}
+                                    </p>
+                                </div>
+                            )}
+                            <div className="px-4 py-3 text-xs text-muted-foreground">
+                                Registro: {formatDate(member.joined_at)}
+                            </div>
                         </div>
-                    </div>
-
-                    <div className="overflow-hidden rounded-xl border bg-card">
-                        <div className="border-b px-4 py-3">
-                            <p className="text-sm font-semibold">Emergencia</p>
-                            <p className="mt-0.5 text-xs text-muted-foreground">Contacto en caso de incidencia.</p>
-                        </div>
-                        <div className="space-y-4 p-4">
-                            <DataRow
-                                icon={AlertTriangle}
-                                label="Persona"
-                                value={member.emergency_contact_name}
-                            />
-                            <DataRow
-                                icon={Phone}
-                                label="Teléfono"
-                                value={member.emergency_contact_phone}
-                            />
-                        </div>
-                    </div>
-
-                    <div className="overflow-hidden rounded-xl border bg-card">
-                        <div className="border-b px-4 py-3">
-                            <p className="text-sm font-semibold">Descripción y observaciones</p>
-                        </div>
-                        <div className="p-4">
-                            <p className="whitespace-pre-line text-sm text-muted-foreground">
-                                {member.notes || 'Sin descripción registrada.'}
-                            </p>
-                        </div>
-                    </div>
-
-                    <div className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">
-                        <p className="flex items-center gap-2 font-medium text-foreground">
-                            <CalendarClock className="size-4 text-primary" />
-                            Registro
-                        </p>
-                        <p className="mt-2">
-                            Alta el {formatDate(member.joined_at)}. Ficha creada el {formatDate(member.created_at)}.
-                        </p>
                     </div>
                 </div>
             </div>
@@ -1135,6 +1078,23 @@ export default function MemberShow({
                     )}
                 </DialogContent>
             </Dialog>
+            <ConfirmDialog
+                open={deleteConfirm}
+                onOpenChange={setDeleteConfirm}
+                title={`Dar de baja a ${member.full_name}`}
+                description="El cliente dejara de aparecer en el listado activo y no podra ingresar al gimnasio. Deseas continuar?"
+                confirmLabel="Si, dar de baja"
+                onConfirm={removeMember}
+            />
+
+            <ConfirmDialog
+                open={cancelConfirm}
+                onOpenChange={setCancelConfirm}
+                title="Cancelar membresia vigente"
+                description="Se cancelara el plan actual del cliente y su recibo pendiente (si no tiene pagos). Deseas continuar?"
+                confirmLabel="Si, cancelar membresia"
+                onConfirm={cancelMembership}
+            />
         </TenantLayout>
     );
 }

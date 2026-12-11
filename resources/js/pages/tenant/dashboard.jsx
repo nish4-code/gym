@@ -1,472 +1,639 @@
 import { Head, Link } from '@inertiajs/react';
+import { useState } from 'react';
 import {
     AlertTriangle,
     ArrowRight,
     Banknote,
     BarChart3,
-    CalendarCheck,
     CalendarClock,
-    ClipboardCheck,
     CreditCard,
-    FileText,
     KeyRound,
-    LayoutDashboard,
-    Megaphone,
-    MessageSquare,
+    Landmark,
     Package,
-    Pin,
-    Receipt,
-    ShieldAlert,
-    ShieldCheck,
+    ShoppingBag,
+    Smartphone,
     TrendingUp,
     UserCheck,
+    UserMinus,
+    UserPlus,
     Users,
-    Wrench,
+    Wallet,
 } from 'lucide-react';
-import { toast } from 'sonner';
 import { TenantLayout } from '@/layouts/tenant-layout';
 import { MetricStrip } from '@/components/metric-strip';
-import { SectionHeader } from '@/components/section-header';
 import { StatusBadge } from '@/components/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { formatCurrency, formatDateTime } from '@/lib/format';
+import { formatCurrency, formatDate } from '@/lib/format';
+import { cn } from '@/lib/utils';
 
-const moduleIcons = {
-    members: Users,
-    payments: CreditCard,
-    classes: CalendarCheck,
-    access: KeyRound,
-    reports: BarChart3,
-    maintenance: Wrench,
-    communication: MessageSquare,
+const methodMeta = {
+    cash: { icon: Banknote, bar: 'bg-emerald-500' },
+    yape: { icon: Smartphone, bar: 'bg-violet-500' },
+    plin: { icon: Smartphone, bar: 'bg-sky-500' },
+    card: { icon: CreditCard, bar: 'bg-amber-500' },
+    transfer: { icon: Landmark, bar: 'bg-indigo-500' },
+    other: { icon: Wallet, bar: 'bg-slate-400' },
 };
 
-const moduleDescriptions = {
-    members: 'Altas, renovaciones, congelaciones y bajas.',
-    payments: 'Cuotas, recibos, morosidad y cierre de caja.',
-    classes: 'Horarios, reservas, aforo y sustituciones.',
-    access: 'Control de entrada y registro de asistencias.',
-    reports: 'KPIs, retención y reportes operativos.',
-    maintenance: 'Incidencias, inventario y checklists.',
-    communication: 'Avisos internos y comunicación del gimnasio.',
-};
+const planBarColors = [
+    'bg-primary',
+    'bg-emerald-500',
+    'bg-sky-500',
+    'bg-violet-500',
+    'bg-amber-500',
+    'bg-rose-500',
+];
 
-function formatTime(value) {
-    if (!value) {
-        return 'Sin registros';
-    }
+function IncomeExpenseChart({ series }) {
+    const [hoveredIndex, setHoveredIndex] = useState(null);
+    const items = series ?? [];
+    const maxValue = Math.max(
+        100,
+        ...items.map((item) => Math.max(item.income_cents, item.expenses_cents)),
+    );
+    const activeItem = hoveredIndex !== null ? items[hoveredIndex] : items[items.length - 1];
 
-    return new Date(value).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+    return (
+        <div className="flex h-full flex-col rounded-xl border bg-card p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <p className="flex items-center gap-2 text-sm font-semibold">
+                        <BarChart3 className="size-4 text-primary" />
+                        Ingresos vs gastos (6 meses)
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                        Evolución mensual de membresías, ventas POS y egresos.
+                    </p>
+                </div>
+                <div className="flex items-center gap-3 text-xs">
+                    <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                        <span className="size-2.5 rounded-xs bg-emerald-500" />
+                        Ingresos
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                        <span className="size-2.5 rounded-xs bg-rose-400" />
+                        Gastos
+                    </span>
+                    <Link href="/app/finances" className="font-medium text-primary hover:underline">
+                        Ver anual
+                    </Link>
+                </div>
+            </div>
+
+            {activeItem && (
+                <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 rounded-lg bg-muted/40 px-3 py-2 text-xs">
+                    <span className="font-semibold text-foreground">{activeItem.label}</span>
+                    <span className="text-emerald-700 dark:text-emerald-400">
+                        Ingresos: <strong>{formatCurrency(activeItem.income_cents)}</strong>
+                    </span>
+                    <span className="text-rose-700 dark:text-rose-400">
+                        Gastos: <strong>{formatCurrency(activeItem.expenses_cents)}</strong>
+                    </span>
+                    <span className="text-muted-foreground">
+                        Neto:{' '}
+                        <strong className={cn(activeItem.net_cents >= 0 ? 'text-foreground' : 'text-rose-600')}>
+                            {formatCurrency(activeItem.net_cents)}
+                        </strong>
+                    </span>
+                </div>
+            )}
+
+            <div className="mt-5 grid flex-1 grid-cols-6 items-end gap-2 pt-4 sm:gap-4">
+                {items.map((item, index) => {
+                    const incomePct = Math.max(4, Math.round((item.income_cents / maxValue) * 100));
+                    const expensePct = Math.max(item.expenses_cents > 0 ? 4 : 0, Math.round((item.expenses_cents / maxValue) * 100));
+                    const isFocused = hoveredIndex === index;
+
+                    return (
+                        <div
+                            key={item.key}
+                            onMouseEnter={() => setHoveredIndex(index)}
+                            onMouseLeave={() => setHoveredIndex(null)}
+                            className={cn(
+                                'flex h-44 cursor-pointer flex-col items-center justify-end rounded-lg px-1 pt-2 transition-colors',
+                                isFocused ? 'bg-muted/50' : 'hover:bg-muted/30',
+                            )}
+                        >
+                            <div className="flex h-32 w-full items-end justify-center gap-1.5">
+                                <div
+                                    style={{ height: `${item.income_cents > 0 ? incomePct : 2}%` }}
+                                    className="w-3.5 rounded-t-md bg-emerald-500 transition-all sm:w-5"
+                                    title={`Ingresos: ${formatCurrency(item.income_cents)}`}
+                                />
+                                <div
+                                    style={{ height: `${expensePct}%` }}
+                                    className="w-3.5 rounded-t-md bg-rose-400 transition-all sm:w-5"
+                                    title={`Gastos: ${formatCurrency(item.expenses_cents)}`}
+                                />
+                            </div>
+                            <span className="mt-2 text-[11px] font-medium text-muted-foreground">{item.label}</span>
+                        </div>
+                    );
+                })}
+            </div>
+        </div>
+    );
+}
+
+function PaymentMethodsCard({ incomeSummary }) {
+    const methods = incomeSummary?.by_method ?? [];
+    const total = Math.max(1, incomeSummary?.month_total_cents ?? 0);
+
+    return (
+        <div className="flex h-full flex-col rounded-xl border bg-card p-5">
+            <div className="flex items-start justify-between gap-2">
+                <div>
+                    <p className="flex items-center gap-2 text-sm font-semibold">
+                        <Wallet className="size-4 text-primary" />
+                        Ingresos por método (mes)
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                        Membresías + ventas POS acumulados este mes.
+                    </p>
+                </div>
+                <span className="text-sm font-bold text-foreground">
+                    {formatCurrency(incomeSummary?.month_total_cents ?? 0)}
+                </span>
+            </div>
+
+            <div className="mt-4 flex-1 space-y-3">
+                {methods.map((item) => {
+                    const meta = methodMeta[item.method] ?? methodMeta.other;
+                    const Icon = meta.icon;
+                    const pct = incomeSummary?.month_total_cents > 0 ? Math.round((item.month_cents / total) * 100) : 0;
+
+                    return (
+                        <div key={item.method} className="space-y-1">
+                            <div className="flex items-center justify-between gap-2 text-xs">
+                                <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                                    <Icon className="size-3.5 text-muted-foreground" />
+                                    {item.label}
+                                </span>
+                                <span className="text-muted-foreground">
+                                    <strong className="text-foreground">{formatCurrency(item.month_cents)}</strong>
+                                    <span className="ml-1.5 text-[11px]">({pct}%)</span>
+                                </span>
+                            </div>
+                            <div className="h-2 overflow-hidden rounded-full bg-muted">
+                                <div
+                                    style={{ width: `${Math.max(item.month_cents > 0 ? 3 : 0, pct)}%` }}
+                                    className={cn('h-full rounded-full transition-all', meta.bar)}
+                                />
+                            </div>
+                        </div>
+                    );
+                })}
+            </div>
+
+            <div className="mt-4 flex items-center justify-between border-t pt-3 text-xs text-muted-foreground">
+                <span>Hoy: {formatCurrency(incomeSummary?.today_total_cents ?? 0)}</span>
+                <span>
+                    Membresías {formatCurrency(incomeSummary?.month_memberships_cents ?? 0)} · POS{' '}
+                    {formatCurrency(incomeSummary?.month_pos_cents ?? 0)}
+                </span>
+            </div>
+        </div>
+    );
+}
+
+function AttendanceChart({ series }) {
+    const [hoveredIndex, setHoveredIndex] = useState(null);
+    const items = series ?? [];
+    const maxCount = Math.max(1, ...items.map((item) => item.count));
+    const total14 = items.reduce((sum, item) => sum + item.count, 0);
+    const avgDaily = items.length > 0 ? Math.round((total14 / items.length) * 10) / 10 : 0;
+    const peak = items.reduce((best, item) => (item.count > best.count ? item : best), { count: 0, label: '-' });
+    const activeItem = hoveredIndex !== null ? items[hoveredIndex] : items[items.length - 1];
+
+    return (
+        <div className="flex h-full flex-col rounded-xl border bg-card p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <p className="flex items-center gap-2 text-sm font-semibold">
+                        <UserCheck className="size-4 text-primary" />
+                        Asistencia diaria (últimos 14 días)
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                        Promedio {avgDaily} ingresos/día · Pico {peak.count} ({peak.label})
+                    </p>
+                </div>
+                <Link href="/app/access" className="text-xs font-medium text-primary hover:underline">
+                    Ir a asistencia
+                </Link>
+            </div>
+
+            {activeItem && (
+                <div className="mt-3 flex items-center justify-between rounded-lg bg-muted/40 px-3 py-1.5 text-xs">
+                    <span className="font-medium text-foreground">
+                        {activeItem.short_day} {activeItem.label}
+                    </span>
+                    <span className="font-semibold text-primary">
+                        {activeItem.count} {activeItem.count === 1 ? 'entrada' : 'entradas'}
+                    </span>
+                </div>
+            )}
+
+            <div className="mt-4 grid flex-1 grid-cols-14 items-end gap-1 pt-2 sm:gap-1.5">
+                {items.map((item, index) => {
+                    const heightPct = item.count > 0 ? Math.max(10, Math.round((item.count / maxCount) * 100)) : 4;
+                    const isToday = index === items.length - 1;
+                    const isHovered = hoveredIndex === index;
+
+                    return (
+                        <div
+                            key={item.date}
+                            onMouseEnter={() => setHoveredIndex(index)}
+                            onMouseLeave={() => setHoveredIndex(null)}
+                            className="flex h-36 cursor-pointer flex-col items-center justify-end"
+                            title={`${item.short_day} ${item.label}: ${item.count} entradas`}
+                        >
+                            <div className="flex h-28 w-full items-end justify-center">
+                                <div
+                                    style={{ height: `${heightPct}%` }}
+                                    className={cn(
+                                        'w-full max-w-6 rounded-t-md transition-all',
+                                        isToday
+                                            ? 'bg-primary'
+                                            : isHovered
+                                              ? 'bg-primary/80'
+                                              : item.count > 0
+                                                ? 'bg-primary/40'
+                                                : 'bg-muted',
+                                    )}
+                                />
+                            </div>
+                            <span
+                                className={cn(
+                                    'mt-1.5 text-[10px]',
+                                    isToday ? 'font-bold text-primary' : 'text-muted-foreground',
+                                )}
+                            >
+                                {item.label.slice(0, 2)}
+                            </span>
+                        </div>
+                    );
+                })}
+            </div>
+        </div>
+    );
+}
+
+function PlanDistributionCard({ plans, lowStockItems }) {
+    const items = plans ?? [];
+
+    return (
+        <div className="flex h-full flex-col justify-between gap-4 rounded-xl border bg-card p-5">
+            <div>
+                <div className="flex items-start justify-between gap-2">
+                    <div>
+                        <p className="flex items-center gap-2 text-sm font-semibold">
+                            <Users className="size-4 text-primary" />
+                            Clientes por plan vigente
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                            Distribución de membresías activas hoy.
+                        </p>
+                    </div>
+                    <Link href="/app/membership-plans" className="text-xs font-medium text-primary hover:underline">
+                        Planes
+                    </Link>
+                </div>
+
+                {items.length === 0 ? (
+                    <p className="py-8 text-center text-xs text-muted-foreground">
+                        Aún no hay membresías vigentes registradas.
+                    </p>
+                ) : (
+                    <div className="mt-4 space-y-3">
+                        {items.map((plan, index) => (
+                            <div key={plan.name} className="space-y-1">
+                                <div className="flex items-center justify-between gap-2 text-xs">
+                                    <span className="truncate font-medium text-foreground">{plan.name}</span>
+                                    <span className="shrink-0 text-muted-foreground">
+                                        <strong className="text-foreground">{plan.count}</strong> ({plan.percentage}%)
+                                    </span>
+                                </div>
+                                <div className="h-2 overflow-hidden rounded-full bg-muted">
+                                    <div
+                                        style={{ width: `${Math.max(4, plan.percentage)}%` }}
+                                        className={cn('h-full rounded-full', planBarColors[index % planBarColors.length])}
+                                    />
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </div>
+
+            {(lowStockItems?.length ?? 0) > 0 && (
+                <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
+                    <div className="flex items-center justify-between gap-2">
+                        <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
+                            <Package className="size-3.5" />
+                            Stock bajo ({lowStockItems.length})
+                        </p>
+                        <Link href="/app/pos" className="text-[11px] font-medium text-primary hover:underline">
+                            Reponer
+                        </Link>
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                        {lowStockItems.map((item) => (
+                            <Badge key={item.id} variant="warning" className="text-[11px]">
+                                {item.name}: {item.stock}
+                            </Badge>
+                        ))}
+                    </div>
+                </div>
+            )}
+        </div>
+    );
 }
 
 export default function TenantDashboard({
     tenant,
     user,
-    modules,
     memberStats,
     billingStats,
-    classStats,
+    financeStats,
+    incomeSummary,
+    monthlySeries,
+    attendanceSeries,
+    planDistribution,
+    expiringMembers,
+    pendingPaymentMembers,
+    absentMembers,
+    lowStockItems,
     accessStats,
-    operationsStats,
-    announcementStats,
 }) {
     const enabled = tenant?.modules ?? [];
     const canViewMembers = user?.permissions?.view_members;
     const canViewBilling = user?.permissions?.view_billing;
-    const canViewClasses = user?.permissions?.view_classes;
     const canViewAccess = user?.permissions?.view_access;
     const canViewReports = user?.permissions?.view_reports;
-    const canViewOperations =
-        user?.permissions?.view_incidents && user?.permissions?.view_inventory && user?.permissions?.view_checklists;
-    const canViewAnnouncements = user?.permissions?.view_announcements;
-    const moduleHrefs = {
-        members: '/app/members',
-        payments: '/app/invoices',
-        classes: '/app/classes',
-        access: '/app/access',
-        reports: '/app/reports',
-        maintenance: '/app/operations',
-        communication: '/app/announcements',
-    };
+
+    const topKpis = [
+        canViewBilling &&
+            financeStats && {
+                icon: TrendingUp,
+                label: 'Ingresos de hoy',
+                value: formatCurrency(financeStats.today_income_cents),
+                detail: `Mes: ${formatCurrency(financeStats.month_income_cents)}`,
+                tone: 'success',
+            },
+        canViewBilling &&
+            financeStats && {
+                icon: Banknote,
+                label: 'Balance neto (mes)',
+                value: formatCurrency(financeStats.month_net_cents),
+                detail: `Gastos ${formatCurrency(financeStats.month_expenses_cents)} · Personal ${formatCurrency(financeStats.month_staff_expenses_cents)}`,
+                tone: financeStats.month_net_cents >= 0 ? 'primary' : 'danger',
+            },
+        canViewMembers &&
+            memberStats && {
+                icon: Users,
+                label: 'Clientes activos',
+                value: memberStats.active,
+                detail: `+${memberStats.new_this_month ?? 0} este mes · ${memberStats.expiring} por vencer`,
+                tone: memberStats.expiring > 0 ? 'warning' : 'primary',
+            },
+        canViewAccess &&
+            accessStats && {
+                icon: UserCheck,
+                label: 'Asistencias hoy',
+                value: accessStats.today_granted,
+                detail: `${accessStats.unique_members} clientes distintos`,
+                tone: 'primary',
+            },
+    ].filter(Boolean);
 
     return (
         <TenantLayout>
             <Head title="Panel del gimnasio" />
 
-            <section className="relative overflow-hidden rounded-2xl border bg-card px-6 py-7 md:px-8">
-                <div className="surface-grid pointer-events-none absolute inset-0 opacity-40" />
-                <div className="pointer-events-none absolute -right-20 -top-20 size-64 rounded-full bg-primary/15 blur-3xl" />
-                <div className="relative flex flex-wrap items-start justify-between gap-6">
-                    <div className="max-w-2xl">
-                        <Badge variant="success" className="mb-3 gap-1.5">
-                            <ShieldCheck className="size-3" />
-                            Tenant operativo
-                        </Badge>
-                        <h1 className="text-3xl font-semibold tracking-tight">{tenant?.name}</h1>
-                        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                            Bienvenido, {user?.name}. Este panel reúne la operación diaria del gimnasio con datos
-                            aislados por tenant.
-                        </p>
-                        <div className="mt-4 flex flex-wrap items-center gap-2">
-                            <StatusBadge status={tenant?.status} />
-                            <Badge variant="outline">Plan {tenant?.plan?.name ?? 'sin plan'}</Badge>
-                            <Badge variant="outline">{enabled.length} modulos activos</Badge>
-                        </div>
+            <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-card px-5 py-4">
+                <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{tenant?.name}</h1>
+                        <StatusBadge status={tenant?.status} />
                     </div>
-                    <div className="flex flex-col items-end gap-3">
-                        <div className="flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                            <LayoutDashboard className="size-7" />
-                        </div>
-                        {enabled.includes('reports') && canViewReports && (
-                            <Button variant="outline" size="sm" asChild>
-                                <Link href="/app/reports">
-                                    Ver informes
-                                    <ArrowRight className="size-3.5" />
-                                </Link>
-                            </Button>
-                        )}
-                    </div>
+                    <p className="mt-0.5 text-sm text-muted-foreground">
+                        Hola, {user?.name}. Vista general del negocio, métricas y alertas de hoy.
+                    </p>
                 </div>
 
-                <div className="relative mt-6 grid gap-3 border-t pt-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
-                    <div>
-                        <p className="text-muted-foreground">Tenant ID</p>
-                        <p className="mt-0.5 truncate font-mono text-[11px]">{tenant?.id}</p>
-                    </div>
-                    <div>
-                        <p className="text-muted-foreground">Dominio</p>
-                        <p className="mt-0.5 truncate font-medium">{tenant?.domain ?? tenant?.slug}</p>
-                    </div>
-                    <div>
-                        <p className="text-muted-foreground">Usuario</p>
-                        <p className="mt-0.5 truncate font-medium">{user?.name}</p>
-                    </div>
-                    <div>
-                        <p className="text-muted-foreground">Aislamiento</p>
-                        <p className="mt-0.5 font-medium">Activo por tenant</p>
-                    </div>
+                <div className="flex flex-wrap items-center gap-2">
+                    {canViewMembers && (
+                        <Button variant="outline" size="sm" asChild>
+                            <Link href="/app/members">
+                                <UserPlus className="size-4" />
+                                Clientes
+                            </Link>
+                        </Button>
+                    )}
+                    {canViewAccess && (
+                        <Button variant="outline" size="sm" asChild>
+                            <Link href="/app/access">
+                                <KeyRound className="size-4" />
+                                Asistencia
+                            </Link>
+                        </Button>
+                    )}
+                    {canViewBilling && (
+                        <>
+                            <Button variant="outline" size="sm" asChild>
+                                <Link href="/app/pos">
+                                    <ShoppingBag className="size-4" />
+                                    POS
+                                </Link>
+                            </Button>
+                            <Button size="sm" asChild>
+                                <Link href="/app/invoices">
+                                    <Wallet className="size-4" />
+                                    Cobros
+                                </Link>
+                            </Button>
+                        </>
+                    )}
+                    {enabled.includes('reports') && canViewReports && (
+                        <Button variant="ghost" size="sm" asChild>
+                            <Link href="/app/reports">
+                                Informes
+                                <ArrowRight className="size-3.5" />
+                            </Link>
+                        </Button>
+                    )}
                 </div>
             </section>
 
-            {memberStats && canViewMembers && (
-                <section className="mt-8">
-                    <SectionHeader
-                        title="Socios"
-                        description="Estado actual de las membresías del gimnasio."
-                        href="/app/members"
-                        linkLabel="Ver socios"
-                    />
-                    <MetricStrip
-                        className="mt-4"
-                        items={[
-                            {
-                                icon: Users,
-                                label: 'Socios',
-                                value: memberStats.total,
-                                detail: 'Registrados en el gimnasio',
-                            },
-                            {
-                                icon: UserCheck,
-                                label: 'Activos',
-                                value: memberStats.active,
-                                detail: 'Pueden entrenar',
-                                tone: 'success',
-                            },
-                            {
-                                icon: Users,
-                                label: 'Con membresía',
-                                value: memberStats.with_membership,
-                                detail: 'Membresías vigentes',
-                            },
-                            {
-                                icon: CalendarClock,
-                                label: 'Por vencer',
-                                value: memberStats.expiring,
-                                detail: 'Proximos 7 días',
-                                tone: 'warning',
-                            },
-                        ]}
-                    />
+            {topKpis.length > 0 && <MetricStrip className="mt-5" items={topKpis} />}
+
+            {canViewBilling && (monthlySeries?.length > 0 || incomeSummary) && (
+                <section className="mt-5 grid gap-4 lg:grid-cols-12">
+                    <div className="lg:col-span-7">
+                        <IncomeExpenseChart series={monthlySeries} />
+                    </div>
+                    <div className="lg:col-span-5">
+                        <PaymentMethodsCard incomeSummary={incomeSummary} />
+                    </div>
                 </section>
             )}
 
-            {billingStats && canViewBilling && (
-                <section className="mt-8">
-                    <SectionHeader
-                        title="Cobros"
-                        description="Recibos pendientes, morosidad y cobros del mes."
-                        href="/app/invoices"
-                        linkLabel="Ver recibos"
-                    />
-                    <MetricStrip
-                        className="mt-4"
-                        items={[
-                            {
-                                icon: Banknote,
-                                label: 'Pendiente',
-                                value: formatCurrency(billingStats.pending_cents),
-                                detail: 'Recibos al corriente',
-                            },
-                            {
-                                icon: AlertTriangle,
-                                label: 'Vencido',
-                                value: formatCurrency(billingStats.overdue_cents),
-                                detail: `${billingStats.overdue_count} recibos sin cobrar`,
-                                tone: 'danger',
-                            },
-                            {
-                                icon: TrendingUp,
-                                label: 'Cobrado este mes',
-                                value: formatCurrency(billingStats.collected_cents),
-                                detail: 'Pagos registrados',
-                                tone: 'success',
-                            },
-                            {
-                                icon: Receipt,
-                                label: 'Recibos',
-                                value: billingStats.total,
-                                detail: 'Emitidos en el gimnasio',
-                            },
-                        ]}
-                    />
+            {(attendanceSeries?.length > 0 || planDistribution?.length > 0 || lowStockItems?.length > 0) && (
+                <section className="mt-5 grid gap-4 lg:grid-cols-12">
+                    {canViewAccess && attendanceSeries?.length > 0 && (
+                        <div className="lg:col-span-7">
+                            <AttendanceChart series={attendanceSeries} />
+                        </div>
+                    )}
+                    {canViewMembers && (
+                        <div className={cn(canViewAccess && attendanceSeries?.length > 0 ? 'lg:col-span-5' : 'lg:col-span-12')}>
+                            <PlanDistributionCard plans={planDistribution} lowStockItems={lowStockItems} />
+                        </div>
+                    )}
                 </section>
             )}
 
-            {classStats && canViewClasses && (
-                <section className="mt-8">
-                    <SectionHeader
-                        title="Clases"
-                        description="Sesiones, reservas y ocupación del día."
-                        href="/app/classes"
-                        linkLabel="Ver agenda"
-                    />
-                    <MetricStrip
-                        className="mt-4"
-                        items={[
-                            {
-                                icon: CalendarCheck,
-                                label: 'Sesiones hoy',
-                                value: classStats.today_sessions,
-                                detail: 'Programadas para hoy',
-                            },
-                            {
-                                icon: UserCheck,
-                                label: 'Reservas hoy',
-                                value: classStats.today_bookings,
-                                detail: 'Plazas confirmadas',
-                                tone: 'success',
-                            },
-                            {
-                                icon: TrendingUp,
-                                label: 'Ocupación',
-                                value: `${classStats.occupancy}%`,
-                                detail: 'Reservas sobre aforo',
-                                tone: 'warning',
-                            },
-                            {
-                                icon: CalendarClock,
-                                label: 'Proxima semana',
-                                value: classStats.week_sessions,
-                                detail: `${classStats.active_classes} clases activas`,
-                            },
-                        ]}
-                    />
-                </section>
-            )}
-
-            {accessStats && canViewAccess && (
-                <section className="mt-8">
-                    <SectionHeader
-                        title="Accesos"
-                        description="Entradas validadas y denegadas en el día."
-                        href="/app/access"
-                        linkLabel="Control de accesos"
-                    />
-                    <MetricStrip
-                        className="mt-4"
-                        items={[
-                            {
-                                icon: UserCheck,
-                                label: 'Permitidos',
-                                value: accessStats.today_granted,
-                                detail: 'Con membresía vigente',
-                                tone: 'success',
-                            },
-                            {
-                                icon: AlertTriangle,
-                                label: 'Denegados',
-                                value: accessStats.today_denied,
-                                detail: 'Sin acceso al gimnasio',
-                                tone: 'danger',
-                            },
-                            {
-                                icon: Users,
-                                label: 'Socios distintos',
-                                value: accessStats.unique_members,
-                                detail: 'Con accesos registrados',
-                            },
-                            {
-                                icon: KeyRound,
-                                label: 'Última entrada',
-                                value: formatTime(accessStats.last_entry),
-                                detail: accessStats.last_entry
-                                    ? formatDateTime(accessStats.last_entry)
-                                    : 'Sin registros hoy',
-                                tone: 'warning',
-                            },
-                        ]}
-                    />
-                </section>
-            )}
-
-            {operationsStats && canViewOperations && (
-                <section className="mt-8">
-                    <SectionHeader
-                        title="Operación diaria"
-                        description="Incidencias abiertas, stock bajo y checklists pendientes."
-                        href="/app/operations"
-                        linkLabel="Ir a operación"
-                    />
-                    <MetricStrip
-                        className="mt-4"
-                        items={[
-                            {
-                                icon: ClipboardCheck,
-                                label: 'Incidencias abiertas',
-                                value: operationsStats.open_incidents,
-                                detail: 'Pendientes de resolver',
-                            },
-                            {
-                                icon: ShieldAlert,
-                                label: 'Incidencias criticas',
-                                value: operationsStats.critical_incidents,
-                                detail: 'Requieren atención inmediata',
-                                tone: 'danger',
-                            },
-                            {
-                                icon: Package,
-                                label: 'Stock bajo',
-                                value: operationsStats.low_stock,
-                                detail: 'Articulos bajo mínimo',
-                                tone: 'warning',
-                            },
-                            {
-                                icon: ClipboardCheck,
-                                label: 'Checklists pendientes',
-                                value: operationsStats.pending_checklists,
-                                detail: 'Ejecuciones de hoy sin cerrar',
-                            },
-                        ]}
-                    />
-                </section>
-            )}
-
-            {announcementStats && canViewAnnouncements && (
-                <section className="mt-8">
-                    <SectionHeader
-                        title="Avisos"
-                        description="Comunicación interna del gimnasio."
-                        href="/app/announcements"
-                        linkLabel="Ver avisos"
-                    />
-                    <MetricStrip
-                        className="mt-4"
-                        items={[
-                            {
-                                icon: Megaphone,
-                                label: 'Publicados',
-                                value: announcementStats.published,
-                                detail: 'Visibles para el equipo',
-                                tone: 'success',
-                            },
-                            {
-                                icon: Pin,
-                                label: 'Destacados',
-                                value: announcementStats.pinned,
-                                detail: 'Avisos fijados arriba',
-                                tone: 'warning',
-                            },
-                            {
-                                icon: FileText,
-                                label: 'Borradores',
-                                value: announcementStats.drafts,
-                                detail: 'Pendientes de publicar',
-                            },
-                            {
-                                icon: MessageSquare,
-                                label: 'Último aviso',
-                                value: announcementStats.latest ?? 'Sin avisos',
-                                detail: 'Comunicación más reciente',
-                            },
-                        ]}
-                    />
-                </section>
-            )}
-
-            <section className="mt-10">
-                <SectionHeader
-                    title="Módulos habilitados"
-                    description="Módulos activos según el plan contratado."
-                />
-
-                <div className="mt-4 divide-y overflow-hidden rounded-xl border bg-card">
-                    {enabled.map((module) => {
-                        const Icon = moduleIcons[module] ?? LayoutDashboard;
-                        const implemented = [
-                            'members',
-                            'payments',
-                            'classes',
-                            'access',
-                            'reports',
-                            'maintenance',
-                            'communication',
-                        ].includes(module);
-                        const ready =
-                            (module === 'members' && canViewMembers) ||
-                            (module === 'payments' && canViewBilling) ||
-                            (module === 'classes' && canViewClasses) ||
-                            (module === 'access' && canViewAccess) ||
-                            (module === 'reports' && canViewReports) ||
-                            (module === 'maintenance' && canViewOperations) ||
-                            (module === 'communication' && canViewAnnouncements);
-                        const href = moduleHrefs[module] ?? '/app';
-
-                        return (
-                            <div
-                                key={module}
-                                className="flex flex-wrap items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/30"
+            <section className="mt-5 grid gap-4 xl:grid-cols-3">
+                {canViewMembers && (
+                    <div className="overflow-hidden rounded-xl border border-amber-500/35 bg-card">
+                        <div className="flex items-center justify-between gap-2 border-b border-amber-500/20 bg-amber-500/10 px-4 py-3">
+                            <p className="flex items-center gap-2 text-sm font-semibold text-amber-900 dark:text-amber-200">
+                                <CalendarClock className="size-4 text-amber-700 dark:text-amber-300" />
+                                Próximos a vencer (7d)
+                            </p>
+                            <Link
+                                href="/app/members?segment=expiring_soon"
+                                className="text-xs font-medium text-amber-900 hover:underline dark:text-amber-200"
                             >
-                                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                                    <Icon className="size-4" />
-                                </div>
-                                <div className="min-w-0 flex-1">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <p className="text-sm font-medium">{modules[module] ?? module}</p>
-                                        <Badge variant={ready ? 'success' : 'outline'}>
-                                            {ready ? 'Disponible' : 'Restringido'}
-                                        </Badge>
+                                Ver ({memberStats?.expiring ?? 0})
+                            </Link>
+                        </div>
+                        {(expiringMembers?.length ?? 0) === 0 ? (
+                            <p className="px-4 py-8 text-center text-xs text-muted-foreground">
+                                No hay membresías por vencer esta semana.
+                            </p>
+                        ) : (
+                            <div className="divide-y">
+                                {expiringMembers.map((item) => (
+                                    <div
+                                        key={item.membership_id}
+                                        className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm"
+                                    >
+                                        <div className="min-w-0">
+                                            <p className="truncate font-medium">{item.full_name}</p>
+                                            <p className="truncate text-xs text-muted-foreground">
+                                                {item.plan_name} · {formatDate(item.ends_on)}
+                                            </p>
+                                        </div>
+                                        <div className="flex shrink-0 items-center gap-2">
+                                            <Badge variant={item.days_left <= 2 ? 'destructive' : 'warning'}>
+                                                {item.days_left === 0 ? 'Hoy' : `${item.days_left}d`}
+                                            </Badge>
+                                            <Button size="sm" variant="outline" asChild>
+                                                <Link href={`/app/members/${item.member_id}`}>Renovar</Link>
+                                            </Button>
+                                        </div>
                                     </div>
-                                    <p className="mt-0.5 text-xs text-muted-foreground">
-                                        {moduleDescriptions[module] ?? 'Modulo del gimnasio.'}
-                                    </p>
-                                </div>
-                                {ready ? (
-                                    <Button variant="ghost" size="sm" asChild>
-                                        <Link href={href}>
-                                            Abrir
-                                            <ArrowRight className="size-3.5" />
-                                        </Link>
-                                    </Button>
-                                ) : (
-                                    <Button variant="ghost" size="sm" disabled>
-                                        Sin permiso
-                                    </Button>
-                                )}
+                                ))}
                             </div>
-                        );
-                    })}
-                </div>
+                        )}
+                    </div>
+                )}
+
+                {canViewBilling && (
+                    <div className="overflow-hidden rounded-xl border border-rose-500/35 bg-card">
+                        <div className="flex items-center justify-between gap-2 border-b border-rose-500/20 bg-rose-500/10 px-4 py-3">
+                            <p className="flex items-center gap-2 text-sm font-semibold text-rose-900 dark:text-rose-200">
+                                <AlertTriangle className="size-4 text-rose-700 dark:text-rose-300" />
+                                Pagos pendientes
+                            </p>
+                            <Link
+                                href="/app/members?segment=with_debt"
+                                className="text-xs font-medium text-rose-900 hover:underline dark:text-rose-200"
+                            >
+                                Ver todos ({billingStats?.overdue_count ?? 0})
+                            </Link>
+                        </div>
+                        {(pendingPaymentMembers?.length ?? 0) === 0 ? (
+                            <p className="px-4 py-8 text-center text-xs text-muted-foreground">
+                                Todos los recibos están al día.
+                            </p>
+                        ) : (
+                            <div className="divide-y">
+                                {pendingPaymentMembers.map((item) => (
+                                    <div
+                                        key={item.member_id}
+                                        className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm"
+                                    >
+                                        <div className="min-w-0">
+                                            <p className="truncate font-medium">{item.full_name}</p>
+                                            <p className="truncate text-xs text-muted-foreground">
+                                                {item.invoice_number} · {formatDate(item.due_date)}
+                                            </p>
+                                        </div>
+                                        <div className="flex shrink-0 items-center gap-2">
+                                            <Badge variant="destructive">
+                                                {formatCurrency(item.pending_balance_cents)}
+                                            </Badge>
+                                            <Button size="sm" asChild>
+                                                <Link href={`/app/invoices/${item.invoice_id}`}>Cobrar</Link>
+                                            </Button>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                )}
+
+                {canViewMembers && (
+                    <div className="overflow-hidden rounded-xl border border-sky-500/35 bg-card">
+                        <div className="flex items-center justify-between gap-2 border-b border-sky-500/20 bg-sky-500/10 px-4 py-3">
+                            <p className="flex items-center gap-2 text-sm font-semibold text-sky-900 dark:text-sky-200">
+                                <UserMinus className="size-4 text-sky-700 dark:text-sky-300" />
+                                3+ días sin asistir
+                            </p>
+                            <Link
+                                href="/app/members?segment=absent_3_days"
+                                className="text-xs font-medium text-sky-900 hover:underline dark:text-sky-200"
+                            >
+                                Retención
+                            </Link>
+                        </div>
+                        {(absentMembers?.length ?? 0) === 0 ? (
+                            <p className="px-4 py-8 text-center text-xs text-muted-foreground">
+                                Todos los clientes activos asistieron recientemente.
+                            </p>
+                        ) : (
+                            <div className="divide-y">
+                                {absentMembers.map((item) => (
+                                    <div
+                                        key={item.member_id}
+                                        className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm"
+                                    >
+                                        <div className="min-w-0">
+                                            <p className="truncate font-medium">{item.full_name}</p>
+                                            <p className="truncate text-xs text-muted-foreground">
+                                                {item.last_visit
+                                                    ? `Última visita ${formatDate(item.last_visit)}`
+                                                    : 'Sin asistencias registradas'}
+                                            </p>
+                                        </div>
+                                        <div className="flex shrink-0 items-center gap-2">
+                                            <Badge variant="outline">
+                                                {item.days_absent !== null ? `${item.days_absent}d` : 'Nuevo'}
+                                            </Badge>
+                                            <Button size="sm" variant="outline" asChild>
+                                                <Link href={`/app/members/${item.member_id}`}>Ver</Link>
+                                            </Button>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                )}
             </section>
         </TenantLayout>
     );

@@ -12,7 +12,7 @@ import {
     Users,
 } from 'lucide-react';
 import { TenantLayout } from '@/layouts/tenant-layout';
-import { MetricStrip } from '@/components/metric-strip';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -29,7 +29,7 @@ import { cn } from '@/lib/utils';
 import { PlanFields } from './plan-fields';
 
 export default function MembershipPlansIndex({ plans, can_create }) {
-    const [confirmId, setConfirmId] = useState(null);
+    const [confirmPlan, setConfirmPlan] = useState(null);
     const [createOpen, setCreateOpen] = useState(false);
     const [editingPlan, setEditingPlan] = useState(null);
     const [filter, setFilter] = useState('all');
@@ -137,10 +137,14 @@ export default function MembershipPlansIndex({ plans, can_create }) {
         });
     };
 
-    const remove = (id) => {
-        router.delete(`/app/membership-plans/${id}`, {
+    const remove = () => {
+        if (!confirmPlan) {
+            return;
+        }
+
+        router.delete(`/app/membership-plans/${confirmPlan.id}`, {
             preserveScroll: true,
-            onFinish: () => setConfirmId(null),
+            onFinish: () => setConfirmPlan(null),
         });
     };
 
@@ -154,47 +158,13 @@ export default function MembershipPlansIndex({ plans, can_create }) {
                 title="Planes y precios"
                 description="Controla los planes y tarifas que ofrece tu gimnasio. El precio y la duración se aplican al asignar o renovar una membresía."
                 actions={
-                    <>
-                        <Button variant="outline" asChild>
-                            <Link href="/app/members">
-                                <Users className="size-4" />
-                                Clientes
-                            </Link>
+                    can_create && (
+                        <Button onClick={openCreate}>
+                            <Plus className="size-4" />
+                            Nuevo plan
                         </Button>
-                        {can_create && (
-                            <Button onClick={openCreate}>
-                                <Plus className="size-4" />
-                                Nuevo plan
-                            </Button>
-                        )}
-                    </>
+                    )
                 }
-            />
-
-            <MetricStrip
-                className="mt-6"
-                items={[
-                    { icon: Layers, label: 'Planes', value: plans.length, detail: 'Configurados en el gimnasio' },
-                    {
-                        icon: CalendarClock,
-                        label: 'Activos',
-                        value: active.length,
-                        detail: 'Disponibles para asignar',
-                        tone: 'success',
-                    },
-                    {
-                        icon: Users,
-                        label: 'Membresías',
-                        value: memberships,
-                        detail: 'Vinculadas a algun plan',
-                    },
-                    {
-                        icon: CreditCard,
-                        label: 'Precio medio',
-                        value: formatCurrency(averagePrice),
-                        detail: 'Entre los planes actuales',
-                    },
-                ]}
             />
 
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
@@ -326,41 +296,28 @@ export default function MembershipPlansIndex({ plans, can_create }) {
                                 </div>
 
                                 <div className="mt-5 flex items-center justify-between gap-2 border-t pt-4">
-                                    {confirmId === plan.id ? (
-                                        <div className="flex w-full items-center justify-end gap-2">
-                                            <Button variant="ghost" size="sm" onClick={() => setConfirmId(null)}>
-                                                Cancelar
-                                            </Button>
-                                            <Button variant="destructive" size="sm" onClick={() => remove(plan.id)}>
-                                                Confirmar baja
-                                            </Button>
-                                        </div>
+                                    {plan.can_update ? (
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            className="flex-1"
+                                            onClick={() => openEdit(plan)}
+                                        >
+                                            <Pencil className="size-3.5" />
+                                            Editar precio y plan
+                                        </Button>
                                     ) : (
-                                        <>
-                                            {plan.can_update ? (
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    className="flex-1"
-                                                    onClick={() => openEdit(plan)}
-                                                >
-                                                    <Pencil className="size-3.5" />
-                                                    Editar precio y plan
-                                                </Button>
-                                            ) : (
-                                                <span />
-                                            )}
-                                            {plan.can_delete && (
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    aria-label={`Eliminar ${plan.name}`}
-                                                    onClick={() => setConfirmId(plan.id)}
-                                                >
-                                                    <Trash2 className="size-4 text-muted-foreground hover:text-destructive" />
-                                                </Button>
-                                            )}
-                                        </>
+                                        <span />
+                                    )}
+                                    {plan.can_delete && (
+                                        <Button
+                                            variant="ghost"
+                                            size="icon"
+                                            aria-label={`Eliminar ${plan.name}`}
+                                            onClick={() => setConfirmPlan(plan)}
+                                        >
+                                            <Trash2 className="size-4 text-muted-foreground hover:text-destructive" />
+                                        </Button>
                                     )}
                                 </div>
                             </div>
@@ -413,6 +370,18 @@ export default function MembershipPlansIndex({ plans, can_create }) {
                     </form>
                 </DialogContent>
             </Dialog>
+            <ConfirmDialog
+                open={Boolean(confirmPlan)}
+                onOpenChange={(open) => !open && setConfirmPlan(null)}
+                title="Eliminar plan"
+                description={
+                    confirmPlan
+                        ? `Se eliminara el plan "${confirmPlan.name}". Solo puede eliminarse si no tiene membresias asociadas.`
+                        : ''
+                }
+                confirmLabel="Si, eliminar plan"
+                onConfirm={remove}
+            />
         </TenantLayout>
     );
 }

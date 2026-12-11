@@ -28,7 +28,7 @@ class InvoiceController extends Controller
         $today = now()->toDateString();
 
         $invoices = Invoice::query()
-            ->with('member')
+            ->with(['member', 'membership.plan', 'payments'])
             ->withSum('payments', 'amount_cents')
             ->when($memberId, fn ($query) => $query->where('member_id', $memberId))
             ->when($search, function ($query) use ($search) {
@@ -183,7 +183,19 @@ class InvoiceController extends Controller
                 'id' => $invoice->member?->id,
                 'full_name' => $invoice->member?->fullName(),
                 'document_number' => $invoice->member?->document_number,
+                'phone' => $invoice->member?->phone,
             ],
+            'membership' => $invoice->membership ? [
+                'plan_name' => $invoice->membership->plan?->name,
+                'starts_on' => $invoice->membership->starts_on->toDateString(),
+                'ends_on' => $invoice->membership->ends_on->toDateString(),
+            ] : null,
+            'payments_summary' => $invoice->relationLoaded('payments')
+                ? $invoice->payments->map(fn (Payment $payment) => [
+                    'method_label' => $payment->method->label(),
+                    'amount_cents' => $payment->amount_cents,
+                ])->values()->all()
+                : [],
             'can_view' => $actor->can('view', $invoice),
         ];
     }
@@ -214,6 +226,7 @@ class InvoiceController extends Controller
                 'full_name' => $invoice->member?->fullName(),
                 'document_number' => $invoice->member?->document_number,
                 'email' => $invoice->member?->email,
+                'phone' => $invoice->member?->phone,
             ],
             'membership' => $invoice->membership ? [
                 'id' => $invoice->membership->id,

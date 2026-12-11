@@ -2,7 +2,6 @@ import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import { ArrowRight, Pencil, ShieldCheck, Trash2, UserPlus, Users } from 'lucide-react';
 import { TenantLayout } from '@/layouts/tenant-layout';
-import { MetricStrip } from '@/components/metric-strip';
 import { PageHeader } from '@/components/page-header';
 import { RoleBadge } from '@/components/role-badge';
 import { Badge } from '@/components/ui/badge';
@@ -64,7 +63,7 @@ export default function TeamIndex({ members, roles, usage, can_create }) {
                 icon={ShieldCheck}
                 eyebrow="Roles y permisos"
                 title="Equipo del gimnasio"
-                description="Administra quienes pueden entrar al panel y que puede hacer cada rol. Los socios se gestionan desde el modulo de socios."
+                description="Administra quienes pueden entrar al panel y que puede hacer cada rol."
                 actions={
                     can_create ? (
                         <Button onClick={openInvite}>
@@ -80,32 +79,7 @@ export default function TeamIndex({ members, roles, usage, can_create }) {
                 }
             />
 
-            <MetricStrip
-                className="mt-6 sm:grid-cols-3"
-                items={[
-                    {
-                        icon: Users,
-                        label: 'Equipo',
-                        value: members.length,
-                        detail: 'Personas con acceso al panel',
-                    },
-                    {
-                        icon: ShieldCheck,
-                        label: 'Usuarios del plan',
-                        value: usage.limit ? `${usage.used} / ${usage.limit}` : usage.used,
-                        detail: 'Cuentas creadas en este gimnasio',
-                    },
-                    {
-                        icon: ShieldCheck,
-                        label: 'Capacidad utilizada',
-                        value: `${percent}%`,
-                        detail: usage.limit ? `${usage.limit - usage.used} plazas libres` : 'Sin limite configurado',
-                        tone: percent >= 90 ? 'warning' : 'success',
-                    },
-                ]}
-            />
-
-            <div className="mt-4 overflow-hidden rounded-xl border bg-card">
+            <div className="mt-5 overflow-hidden rounded-xl border bg-card">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
                     <div>
                         <p className="text-sm font-semibold">Miembros del equipo</p>

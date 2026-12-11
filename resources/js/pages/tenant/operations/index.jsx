@@ -17,7 +17,6 @@ import {
 } from 'lucide-react';
 import { TenantLayout } from '@/layouts/tenant-layout';
 import { EmptyState } from '@/components/empty-state';
-import { MetricStrip } from '@/components/metric-strip';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -402,41 +401,7 @@ export default function OperationsIndex({ incidents, items, movements, templates
                 }
             />
 
-            <MetricStrip
-                className="mt-6"
-                items={[
-                    {
-                        icon: AlertTriangle,
-                        label: 'Incidencias abiertas',
-                        value: stats.open_incidents,
-                        detail: `${stats.critical_incidents} criticas sin resolver`,
-                        tone: stats.critical_incidents > 0 ? 'danger' : 'warning',
-                    },
-                    {
-                        icon: Package,
-                        label: 'Articulos',
-                        value: stats.inventory_items,
-                        detail: `${stats.low_stock} bajo mínimo`,
-                        tone: stats.low_stock > 0 ? 'warning' : 'primary',
-                    },
-                    {
-                        icon: Boxes,
-                        label: 'Valor del stock',
-                        value: formatCurrency(stats.stock_value_cents),
-                        detail: `${formatCurrency(stats.purchase_cents)} en compras del mes`,
-                        tone: 'success',
-                    },
-                    {
-                        icon: ClipboardList,
-                        label: 'Checklists hoy',
-                        value: stats.completed_checklists,
-                        detail: `${stats.pending_checklists} pendientes de cerrar`,
-                        tone: stats.pending_checklists > 0 ? 'warning' : 'success',
-                    },
-                ]}
-            />
-
-            <div className="mt-6 flex flex-wrap items-center gap-2">
+            <div className="mt-5 flex flex-wrap items-center gap-2">
                 <TabButton
                     active={tab === 'incidents'}
                     onClick={() => setTab('incidents')}
@@ -517,45 +482,47 @@ export default function OperationsIndex({ incidents, items, movements, templates
                                                     </p>
                                                 )}
                                             </div>
-                                            {can.manage_incidents && (
-                                                <div className="flex items-center gap-2">
-                                                    <Button
-                                                        variant="outline"
-                                                        size="sm"
-                                                        onClick={() => openIncidentEdit(incident)}
-                                                    >
-                                                        <Pencil className="size-3.5" />
-                                                        Gestionar
-                                                    </Button>
-                                                    {deleteKey === `incident-${incident.id}` ? (
-                                                        <>
-                                                            <Button
-                                                                variant="destructive"
-                                                                size="sm"
-                                                                onClick={() => removeIncident(incident.id)}
-                                                            >
-                                                                Confirmar
-                                                            </Button>
-                                                            <Button
-                                                                variant="ghost"
-                                                                size="sm"
-                                                                onClick={() => setDeleteKey(null)}
-                                                            >
-                                                                Cancelar
-                                                            </Button>
-                                                        </>
-                                                    ) : (
+                                            <div className="flex items-center gap-1.5">
+                                                <Button
+                                                    variant="outline"
+                                                    size="icon"
+                                                    disabled={!can.manage_incidents}
+                                                    onClick={() => openIncidentEdit(incident)}
+                                                    aria-label={`Gestionar ${incident.title}`}
+                                                    title="Gestionar incidencia"
+                                                >
+                                                    <Pencil className="size-4" />
+                                                </Button>
+                                                {deleteKey === `incident-${incident.id}` ? (
+                                                    <>
+                                                        <Button
+                                                            variant="destructive"
+                                                            size="sm"
+                                                            onClick={() => removeIncident(incident.id)}
+                                                        >
+                                                            Confirmar
+                                                        </Button>
                                                         <Button
                                                             variant="ghost"
-                                                            size="icon"
-                                                            aria-label={`Eliminar ${incident.title}`}
-                                                            onClick={() => setDeleteKey(`incident-${incident.id}`)}
+                                                            size="sm"
+                                                            onClick={() => setDeleteKey(null)}
                                                         >
-                                                            <Trash2 className="size-4" />
+                                                            Cancelar
                                                         </Button>
-                                                    )}
-                                                </div>
-                                            )}
+                                                    </>
+                                                ) : (
+                                                    <Button
+                                                        variant="outline"
+                                                        size="icon"
+                                                        disabled={!can.manage_incidents}
+                                                        aria-label={`Eliminar ${incident.title}`}
+                                                        title="Eliminar incidencia"
+                                                        onClick={() => setDeleteKey(`incident-${incident.id}`)}
+                                                    >
+                                                        <Trash2 className="size-4" />
+                                                    </Button>
+                                                )}
+                                            </div>
                                         </div>
                                     </div>
                                 ))}

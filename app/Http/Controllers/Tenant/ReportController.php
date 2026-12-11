@@ -3,15 +3,18 @@
 namespace App\Http\Controllers\Tenant;
 
 use App\Enums\BookingStatus;
+use App\Enums\ExpenseCategory;
 use App\Enums\InvoiceStatus;
 use App\Http\Controllers\Controller;
 use App\Models\AccessLog;
 use App\Models\ClassBooking;
 use App\Models\ClassSession;
+use App\Models\Expense;
 use App\Models\Invoice;
 use App\Models\Member;
 use App\Models\Membership;
 use App\Models\Payment;
+use App\Models\PosSale;
 use App\Support\AuditLogger;
 use App\Support\TenantContext;
 use Illuminate\Http\Request;
@@ -29,7 +32,22 @@ class ReportController extends Controller
 
         abort_unless($user->role->canViewReports(), 403);
 
-        [$period, $start, $end] = $this->period($request);
+        $mode = $request->string('mode')->toString() === 'year' ? 'year' : 'month';
+        $year = (int) $request->integer('year', now()->year);
+        if ($year < 2020 || $year > now()->year + 2) {
+            $year = now()->year;
+        }
+
+        if ($mode === 'year') {
+            $period = (string) $year;
+            $start = Carbon::create($year, 1, 1)->startOfDay();
+            $end = Carbon::create($year, 12, 31)->endOfDay();
+            $periodLabel = "Año {$year}";
+        } else {
+            [$period, $start, $end] = $this->period($request);
+            $year = $start->year;
+            $periodLabel = ucfirst($start->copy()->locale('es')->translatedFormat('F Y'));
+        }
 
         $showMembers = $tenant?->hasModule('members') ?? false;
         $showBilling = ($tenant?->hasModule('payments') ?? false) && $user->role->canViewBilling();
@@ -43,9 +61,12 @@ class ReportController extends Controller
         $topClasses = $showClasses ? $this->topClasses($start, $end) : [];
 
         return Inertia::render('tenant/reports/index', [
+            'mode' => $mode,
+            'year' => $year,
+            'years' => collect(range(now()->year - 2, now()->year + 1))->reverse()->values()->all(),
             'period' => [
                 'value' => $period,
-                'label' => $start->copy()->locale('es')->translatedFormat('F Y'),
+                'label' => $periodLabel,
             ],
             'periods' => $this->periods(),
             'memberStats' => $memberStats,
@@ -53,7 +74,9 @@ class ReportController extends Controller
             'classStats' => $classStats,
             'accessStats' => $accessStats,
             'topClasses' => $topClasses,
-            'series' => $this->series($showBilling, $showMembers, $showAccess),
+            'series' => $mode === 'year'
+                ? $this->annualSeries($year, $showBilling, $showMembers, $showAccess)
+                : $this->series($showBilling, $showMembers, $showAccess),
             'alerts' => $this->alerts($showBilling, $showClasses, $showAccess),
             'show_members' => $showMembers,
             'show_billing' => $showBilling,
@@ -142,11 +165,28 @@ class ReportController extends Controller
             ->reject(fn (Invoice $invoice) => $invoice->status === InvoiceStatus::Cancelled)
             ->sum(fn (Invoice $invoice) => max(0, $invoice->amount_cents - (int) ($invoice->payments_sum_amount_cents ?? 0)));
 
+        $collectedMemberships = (int) Payment::query()
+            ->whereBetween('paid_at', [$start->toDateTimeString(), $end->toDateTimeString()])
+            ->sum('amount_cents');
+        $posIncome = (int) PosSale::query()
+            ->whereBetween('sold_at', [$start->toDateTimeString(), $end->toDateTimeString()])
+            ->sum('total_cents');
+        $expenses = (int) Expense::query()
+            ->whereBetween('expense_date', [$start->toDateString(), $end->toDateString()])
+            ->sum('amount_cents');
+        $staffExpenses = (int) Expense::query()
+            ->where('category', ExpenseCategory::Staff->value)
+            ->whereBetween('expense_date', [$start->toDateString(), $end->toDateString()])
+            ->sum('amount_cents');
+
         return [
             'invoiced_cents' => (int) $invoices->sum('amount_cents'),
-            'collected_cents' => (int) Payment::query()
-                ->whereBetween('paid_at', [$start->toDateTimeString(), $end->toDateTimeString()])
-                ->sum('amount_cents'),
+            'collected_cents' => $collectedMemberships + $posIncome,
+            'memberships_collected_cents' => $collectedMemberships,
+            'pos_collected_cents' => $posIncome,
+            'expenses_cents' => $expenses,
+            'staff_expenses_cents' => $staffExpenses,
+            'net_cents' => ($collectedMemberships + $posIncome) - $expenses,
             'pending_cents' => (int) $pending,
             'invoices_count' => $invoices->count(),
         ];
@@ -233,7 +273,76 @@ class ReportController extends Controller
                     ? (int) Payment::query()
                         ->whereBetween('paid_at', [$monthStart->toDateTimeString(), $monthEnd->toDateTimeString()])
                         ->sum('amount_cents')
+                        + (int) PosSale::query()
+                            ->whereBetween('sold_at', [$monthStart->toDateTimeString(), $monthEnd->toDateTimeString()])
+                            ->sum('total_cents')
                     : null,
+                'expenses_cents' => $showBilling
+                    ? (int) Expense::query()
+                        ->whereBetween('expense_date', [$monthStart->toDateString(), $monthEnd->toDateString()])
+                        ->sum('amount_cents')
+                    : null,
+                'new_members' => $showMembers
+                    ? Member::query()
+                        ->whereBetween('joined_at', [$monthStart->toDateString(), $monthEnd->toDateString()])
+                        ->count()
+                    : null,
+                'entries' => $showAccess
+                    ? AccessLog::query()
+                        ->whereBetween('checked_in_at', [$monthStart->toDateTimeString(), $monthEnd->toDateTimeString()])
+                        ->where('granted', true)
+                        ->count()
+                    : null,
+            ];
+        }
+
+        return $series;
+    }
+
+    private function annualSeries(int $year, bool $showBilling, bool $showMembers, bool $showAccess): array
+    {
+        $monthsEs = [
+            1 => 'Ene',
+            2 => 'Feb',
+            3 => 'Mar',
+            4 => 'Abr',
+            5 => 'May',
+            6 => 'Jun',
+            7 => 'Jul',
+            8 => 'Ago',
+            9 => 'Sep',
+            10 => 'Oct',
+            11 => 'Nov',
+            12 => 'Dic',
+        ];
+
+        $series = [];
+
+        for ($month = 1; $month <= 12; $month++) {
+            $monthStart = Carbon::create($year, $month, 1)->startOfDay();
+            $monthEnd = $monthStart->copy()->endOfMonth();
+
+            $collected = $showBilling
+                ? (int) Payment::query()
+                    ->whereBetween('paid_at', [$monthStart->toDateTimeString(), $monthEnd->toDateTimeString()])
+                    ->sum('amount_cents')
+                    + (int) PosSale::query()
+                        ->whereBetween('sold_at', [$monthStart->toDateTimeString(), $monthEnd->toDateTimeString()])
+                        ->sum('total_cents')
+                : null;
+
+            $expenses = $showBilling
+                ? (int) Expense::query()
+                    ->whereBetween('expense_date', [$monthStart->toDateString(), $monthEnd->toDateString()])
+                    ->sum('amount_cents')
+                : null;
+
+            $series[] = [
+                'label' => $monthsEs[$month],
+                'period' => $monthStart->format('Y-m'),
+                'collected_cents' => $collected,
+                'expenses_cents' => $expenses,
+                'net_cents' => $showBilling ? ($collected - $expenses) : null,
                 'new_members' => $showMembers
                     ? Member::query()
                         ->whereBetween('joined_at', [$monthStart->toDateString(), $monthEnd->toDateString()])

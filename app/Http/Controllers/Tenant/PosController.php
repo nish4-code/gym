@@ -94,6 +94,8 @@ class PosController extends Controller
                 'notes' => $sale->notes,
                 'sold_at' => $sale->sold_at?->toIso8601String(),
                 'member_name' => $sale->member?->fullName(),
+                'member_document' => $sale->member?->document_number,
+                'member_phone' => $sale->member?->phone,
                 'user_name' => $sale->user?->name,
                 'items' => $sale->items->map(fn (PosSaleItem $item) => [
                     'id' => $item->id,

@@ -16,6 +16,7 @@ use App\Http\Controllers\Tenant\CashSessionController;
 use App\Http\Controllers\Tenant\ClassBookingController;
 use App\Http\Controllers\Tenant\ClassSessionController;
 use App\Http\Controllers\Tenant\DashboardController as TenantDashboardController;
+use App\Http\Controllers\Tenant\FinanceController;
 use App\Http\Controllers\Tenant\GymClassController;
 use App\Http\Controllers\Tenant\InvoiceController;
 use App\Http\Controllers\Tenant\MemberController;
@@ -24,6 +25,7 @@ use App\Http\Controllers\Tenant\MembershipPlanController;
 use App\Http\Controllers\Tenant\OperationsController;
 use App\Http\Controllers\Tenant\PaymentController;
 use App\Http\Controllers\Tenant\PosController;
+use App\Http\Controllers\Tenant\ReceiptController;
 use App\Http\Controllers\Tenant\ReportController;
 use App\Http\Controllers\Tenant\TeamController;
 use App\Http\Middleware\EnsureTenantExists;
@@ -157,6 +159,13 @@ Route::middleware(EnsureTenantExists::class)->group(function () {
             Route::post('/app/pos/products', [PosController::class, 'storeProduct'])->name('tenant.pos.products.store');
             Route::patch('/app/pos/products/{item}', [PosController::class, 'updateProduct'])->name('tenant.pos.products.update');
             Route::post('/app/pos/sales', [PosController::class, 'storeSale'])->name('tenant.pos.sales.store');
+
+            Route::get('/app/finances', [FinanceController::class, 'index'])->name('tenant.finances.index');
+            Route::post('/app/finances/expenses', [FinanceController::class, 'storeExpense'])->name('tenant.finances.expenses.store');
+            Route::delete('/app/finances/expenses/{expense}', [FinanceController::class, 'destroyExpense'])->name('tenant.finances.expenses.destroy');
+
+            Route::get('/app/receipts/invoice/{invoice}', [ReceiptController::class, 'invoice'])->name('tenant.receipts.invoice');
+            Route::get('/app/receipts/pos/{sale}', [ReceiptController::class, 'posSale'])->name('tenant.receipts.pos');
         });
     });
 });
