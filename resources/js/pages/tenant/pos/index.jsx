@@ -1,15 +1,21 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
 import {
     Banknote,
+    CheckCircle2,
     CreditCard,
+    Download,
     Eye,
+    FileText,
     Landmark,
+    MessageCircle,
     Minus,
     Package,
     PackagePlus,
     Pencil,
     Plus,
+    Printer,
+    Receipt,
     Search,
     ShoppingBag,
     ShoppingCart,
@@ -23,7 +29,7 @@ import { TenantLayout } from '@/layouts/tenant-layout';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EmptyState } from '@/components/empty-state';
 import { PageHeader } from '@/components/page-header';
-import { buildPosReceipt, ReceiptActions } from '@/components/receipt-actions';
+import { buildPosReceipt, ReceiptActions, sendReceiptViaWhatsapp } from '@/components/receipt-actions';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -100,6 +106,7 @@ export default function PosIndex({
     can_manage_products,
     can_manage_cash,
 }) {
+    const { tenant } = usePage().props;
     const [search, setSearch] = useState('');
     const [category, setCategory] = useState('');
     const [cart, setCart] = useState([]);
@@ -119,6 +126,8 @@ export default function PosIndex({
     const [productOpen, setProductOpen] = useState(false);
     const [editingProduct, setEditingProduct] = useState(null);
     const [detailSale, setDetailSale] = useState(null);
+    const [completedSale, setCompletedSale] = useState(null);
+    const [completedPhone, setCompletedPhone] = useState('');
     const [confirmSaleOpen, setConfirmSaleOpen] = useState(false);
     const [pendingSalePayload, setPendingSalePayload] = useState(null);
 
@@ -320,9 +329,12 @@ export default function PosIndex({
                     { method: 'cash', amount: '' },
                     { method: 'yape', amount: '' },
                 ]);
-                const newestSale = page?.props?.sales?.data?.[0];
-                if (newestSale) {
-                    toast.success(`Venta ${newestSale.number} registrada.`);
+                const created = page?.props?.last_sale;
+                if (created) {
+                    setCompletedSale(created);
+                    setCompletedPhone(created.member_phone || '');
+                } else {
+                    toast.success('Venta registrada correctamente.');
                 }
             },
             onError: (errors) => {
@@ -417,7 +429,7 @@ export default function PosIndex({
                 }
             />
 
-            <div className="mt-5 grid gap-4 xl:grid-cols-3">
+            <div className="mt-5 grid items-start gap-4 xl:grid-cols-3">
                 <div className="space-y-4 xl:col-span-2">
                     <div className="rounded-xl border bg-card p-4">
                         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -491,23 +503,64 @@ export default function PosIndex({
                                     return (
                                         <div
                                             key={product.id}
+                                            role="button"
+                                            tabIndex={!can_sell || outOfStock || noPrice ? -1 : 0}
+                                            onClick={() => addToCart(product)}
+                                            onKeyDown={(event) => {
+                                                if (event.key === 'Enter' || event.key === ' ') {
+                                                    event.preventDefault();
+                                                    addToCart(product);
+                                                }
+                                            }}
                                             className={cn(
-                                                'flex flex-col justify-between rounded-xl border bg-background p-3.5 transition-colors',
-                                                inCart && 'border-primary/60 bg-primary/5',
-                                                (outOfStock || noPrice) && 'opacity-70',
+                                                'group flex flex-col justify-between rounded-xl border bg-background p-3.5 text-left transition-all',
+                                                !can_sell || outOfStock || noPrice
+                                                    ? 'cursor-not-allowed opacity-55'
+                                                    : 'cursor-pointer hover:border-foreground/30 hover:shadow-xs',
+                                                inCart && 'border-primary bg-primary/5 ring-1 ring-primary/30',
                                             )}
                                         >
                                             <div>
                                                 <div className="flex items-start justify-between gap-2">
                                                     <div className="min-w-0">
-                                                        <p className="line-clamp-2 text-sm font-semibold leading-snug">{product.name}</p>
-                                                        <p className="mt-0.5 text-xs text-muted-foreground">
-                                                            {product.category}
-                                                            {product.sku ? ` · ${product.sku}` : ''}
+                                                        <p className="line-clamp-2 text-sm font-semibold leading-snug text-foreground">
+                                                            {product.name}
+                                                        </p>
+                                                        <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                                                            <span>{product.category}</span>
+                                                            <span>·</span>
+                                                            <span
+                                                                className={cn(
+                                                                    'inline-flex items-center gap-1 font-medium',
+                                                                    outOfStock
+                                                                        ? 'text-destructive'
+                                                                        : product.is_low_stock
+                                                                          ? 'text-amber-600 dark:text-amber-400'
+                                                                          : 'text-foreground/75',
+                                                                )}
+                                                            >
+                                                                <span
+                                                                    className={cn(
+                                                                        'size-1.5 rounded-full',
+                                                                        outOfStock
+                                                                            ? 'bg-destructive'
+                                                                            : product.is_low_stock
+                                                                              ? 'bg-amber-500'
+                                                                              : 'bg-emerald-500',
+                                                                    )}
+                                                                />
+                                                                {outOfStock ? 'Agotado' : `${product.stock} disp.`}
+                                                            </span>
+                                                            <span>·</span>
+                                                            <span>{product.sold_count ?? 0} vend.</span>
                                                         </p>
                                                     </div>
+
                                                     {can_manage_products && (
-                                                        <div className="flex shrink-0 items-center">
+                                                        <div
+                                                            className="-mr-1 -mt-1 flex shrink-0 items-center opacity-70 transition-opacity group-hover:opacity-100"
+                                                            onClick={(event) => event.stopPropagation()}
+                                                        >
                                                             <Button
                                                                 type="button"
                                                                 variant="ghost"
@@ -529,74 +582,60 @@ export default function PosIndex({
                                                                 className="size-7"
                                                                 onClick={() => openEditProduct(product)}
                                                                 aria-label={`Editar ${product.name}`}
+                                                                title="Editar producto"
                                                             >
                                                                 <Pencil className="size-3.5" />
                                                             </Button>
                                                         </div>
                                                     )}
                                                 </div>
-
-                                                <div className="mt-3 flex items-center justify-between gap-2">
-                                                    <span className="text-lg font-bold">
-                                                        {noPrice ? 'Sin precio' : formatCurrency(product.sale_price_cents)}
-                                                    </span>
-                                                    <Badge
-                                                        variant={
-                                                            outOfStock
-                                                                ? 'destructive'
-                                                                : product.is_low_stock
-                                                                  ? 'warning'
-                                                                  : 'outline'
-                                                        }
-                                                    >
-                                                        {outOfStock ? 'Agotado' : `${product.stock} en stock`}
-                                                    </Badge>
-                                                </div>
-
-                                                <div className="mt-2.5">
-                                                    <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-                                                        <div
-                                                            className={cn(
-                                                                'h-full rounded-full transition-all',
-                                                                outOfStock
-                                                                    ? 'bg-destructive'
-                                                                    : product.is_low_stock
-                                                                      ? 'bg-amber-500'
-                                                                      : 'bg-emerald-500',
-                                                            )}
-                                                            style={{
-                                                                width: `${Math.min(100, Math.round((product.stock / Math.max(product.min_stock * 3, 1)) * 100))}%`,
-                                                            }}
-                                                        />
-                                                    </div>
-                                                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 text-[11px] text-muted-foreground">
-                                                        <span>Mínimo {product.min_stock}</span>
-                                                        {can_manage_products && product.unit_cost_cents > 0 && !noPrice && (
-                                                            <span>
-                                                                Margen{' '}
-                                                                {Math.round(
-                                                                    ((product.sale_price_cents - product.unit_cost_cents) /
-                                                                        product.sale_price_cents) *
-                                                                        100,
-                                                                )}
-                                                                %
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                </div>
                                             </div>
 
-                                            <Button
-                                                type="button"
-                                                size="sm"
-                                                variant={inCart ? 'default' : 'outline'}
-                                                className="mt-3 w-full"
-                                                disabled={!can_sell || outOfStock || noPrice}
-                                                onClick={() => addToCart(product)}
-                                            >
-                                                <Plus className="size-3.5" />
-                                                {inCart ? `En carrito (${inCart.quantity})` : 'Agregar'}
-                                            </Button>
+                                            <div className="mt-4 flex items-center justify-between gap-2 pt-2 border-t border-border/60">
+                                                <span className="text-base font-bold tracking-tight text-foreground">
+                                                    {noPrice ? 'Sin precio' : formatCurrency(product.sale_price_cents)}
+                                                </span>
+
+                                                {inCart ? (
+                                                    <div
+                                                        className="inline-flex items-center gap-1 rounded-lg bg-primary px-1 py-0.5 text-primary-foreground"
+                                                        onClick={(event) => event.stopPropagation()}
+                                                    >
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => updateQuantity(product.id, -1)}
+                                                            className="flex size-6 items-center justify-center rounded-md hover:bg-primary-foreground/15"
+                                                            aria-label="Quitar una unidad"
+                                                        >
+                                                            <Minus className="size-3.5" />
+                                                        </button>
+                                                        <span className="min-w-5 text-center text-xs font-semibold">
+                                                            {inCart.quantity}
+                                                        </span>
+                                                        <button
+                                                            type="button"
+                                                            disabled={inCart.quantity >= product.stock}
+                                                            onClick={() => updateQuantity(product.id, 1)}
+                                                            className="flex size-6 items-center justify-center rounded-md hover:bg-primary-foreground/15 disabled:opacity-40"
+                                                            aria-label="Sumar una unidad"
+                                                        >
+                                                            <Plus className="size-3.5" />
+                                                        </button>
+                                                    </div>
+                                                ) : (
+                                                    <span
+                                                        className={cn(
+                                                            'inline-flex size-7 items-center justify-center rounded-lg border text-muted-foreground transition-colors',
+                                                            !outOfStock &&
+                                                                !noPrice &&
+                                                                can_sell &&
+                                                                'group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground',
+                                                        )}
+                                                    >
+                                                        <Plus className="size-4" />
+                                                    </span>
+                                                )}
+                                            </div>
                                         </div>
                                     );
                                 })}
@@ -605,8 +644,11 @@ export default function PosIndex({
                     </div>
                 </div>
 
-                <div className="space-y-4">
-                    <form onSubmit={submitSale} className="rounded-xl border bg-card p-4">
+                <div className="space-y-4 xl:sticky xl:top-20">
+                    <form
+                        onSubmit={submitSale}
+                        className="rounded-xl border bg-card p-4 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto"
+                    >
                         <div className="flex items-center justify-between border-b pb-3">
                             <p className="flex items-center gap-2 text-sm font-semibold">
                                 <ShoppingCart className="size-4 text-primary" />
@@ -826,91 +868,6 @@ export default function PosIndex({
                 </div>
             </div>
 
-            <div className="mt-4 overflow-hidden rounded-xl border bg-card">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
-                    <div>
-                        <p className="text-sm font-semibold">Ventas recientes del POS</p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                            {sales.total} {sales.total === 1 ? 'venta registrada' : 'ventas registradas'}.
-                        </p>
-                    </div>
-                    <Badge variant="outline">{sales.data.length} en esta página</Badge>
-                </div>
-
-                {sales.data.length === 0 ? (
-                    <div className="p-4">
-                        <EmptyState
-                            icon={ShoppingBag}
-                            title="Todavía no hay ventas registradas"
-                            description="Las ventas de productos que registres en el POS apareceran aquí."
-                        />
-                    </div>
-                ) : (
-                    <div className="overflow-x-auto px-4 py-3">
-                        <table className="w-full text-sm">
-                            <thead>
-                                <tr className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
-                                    <th className="pb-3 pr-4 font-medium">Comprobante</th>
-                                    <th className="pb-3 pr-4 font-medium">Cliente</th>
-                                    <th className="pb-3 pr-4 font-medium">Productos</th>
-                                    <th className="pb-3 pr-4 font-medium">Método</th>
-                                    <th className="pb-3 pr-4 font-medium">Total</th>
-                                    <th className="pb-3 pr-4 font-medium">Atendido por</th>
-                                    <th className="pb-3 text-right font-medium">Acciones</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {sales.data.map((sale) => (
-                                    <tr key={sale.id} className="border-b last:border-0">
-                                        <td className="py-3 pr-4">
-                                            <p className="font-mono text-xs font-medium">{sale.number}</p>
-                                            <p className="text-xs text-muted-foreground">
-                                                {formatDateTime(sale.sold_at)}
-                                            </p>
-                                        </td>
-                                        <td className="py-3 pr-4">{sale.member_name || 'Cliente de paso'}</td>
-                                        <td className="py-3 pr-4 text-xs text-muted-foreground">
-                                            {sale.items.map((item) => `${item.quantity}x ${item.product_name}`).join(', ')}
-                                        </td>
-                                        <td className="py-3 pr-4">
-                                            <Badge variant="outline">{sale.payment_method_label}</Badge>
-                                            {sale.payment_breakdown && (
-                                                <p className="mt-1 text-[11px] text-muted-foreground">
-                                                    {sale.payment_breakdown
-                                                        .map((part) => `${part.label} ${formatCurrency(part.amount_cents)}`)
-                                                        .join(' + ')}
-                                                </p>
-                                            )}
-                                        </td>
-                                        <td className="py-3 pr-4 font-semibold">{formatCurrency(sale.total_cents)}</td>
-                                        <td className="py-3 pr-4 text-muted-foreground">{sale.user_name || 'Sistema'}</td>
-                                        <td className="py-3">
-                                            <div className="flex justify-end gap-1.5">
-                                                <ReceiptActions receipt={buildPosReceipt(sale)} />
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    size="icon"
-                                                    onClick={() => setDetailSale(sale)}
-                                                    aria-label={`Ver detalle de ${sale.number}`}
-                                                    title="Ver detalle"
-                                                >
-                                                    <Eye className="size-4" />
-                                                </Button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
-
-                <div className="px-4 pb-3">
-                    <Pagination links={sales.links} />
-                </div>
-            </div>
-
             <StockEntryDialog
                 open={stockOpen}
                 onClose={() => {
@@ -1072,6 +1029,106 @@ export default function PosIndex({
                 processing={submittingSale}
                 onConfirm={confirmAndSubmitSale}
             />
+
+            <Dialog open={Boolean(completedSale)} onOpenChange={(open) => !open && setCompletedSale(null)}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                            <CheckCircle2 className="size-5 text-emerald-600 dark:text-emerald-400" />
+                            Venta {completedSale?.number} registrada
+                        </DialogTitle>
+                        <DialogDescription>
+                            {completedSale?.member_name || 'Cliente de paso'} ·{' '}
+                            {completedSale?.payment_method_label} ·{' '}
+                            {completedSale ? formatCurrency(completedSale.total_cents) : ''}
+                        </DialogDescription>
+                    </DialogHeader>
+                    {completedSale && (() => {
+                        const receipt = buildPosReceipt(completedSale);
+
+                        const sendWhatsapp = (format) => {
+                            sendReceiptViaWhatsapp({
+                                receipt,
+                                format,
+                                phone: completedPhone,
+                                gymName: tenant?.name ?? 'Pulso',
+                            });
+                        };
+
+                        return (
+                            <div className="space-y-4">
+                                <div className="space-y-2">
+                                    <p className="text-xs font-medium text-muted-foreground">Comprobante PDF</p>
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <Button variant="outline" size="sm" asChild>
+                                            <a href={`${receipt.backendPath}?format=ticket`} target="_blank" rel="noreferrer">
+                                                <Printer className="size-3.5" />
+                                                Imprimir Ticket
+                                            </a>
+                                        </Button>
+                                        <Button variant="outline" size="sm" asChild>
+                                            <a href={`${receipt.backendPath}?format=ticket&download=1`} download>
+                                                <Download className="size-3.5" />
+                                                Descargar Ticket
+                                            </a>
+                                        </Button>
+                                        <Button variant="outline" size="sm" asChild>
+                                            <a href={`${receipt.backendPath}?format=a4`} target="_blank" rel="noreferrer">
+                                                <FileText className="size-3.5" />
+                                                Imprimir A4
+                                            </a>
+                                        </Button>
+                                        <Button variant="outline" size="sm" asChild>
+                                            <a href={`${receipt.backendPath}?format=a4&download=1`} download>
+                                                <Download className="size-3.5" />
+                                                Descargar A4
+                                            </a>
+                                        </Button>
+                                    </div>
+                                </div>
+
+                                <div className="space-y-2 border-t pt-3">
+                                    <Label htmlFor="completed-wa-phone" className="text-xs text-muted-foreground">
+                                        Enviar por WhatsApp
+                                    </Label>
+                                    <Input
+                                        id="completed-wa-phone"
+                                        value={completedPhone}
+                                        onChange={(event) => setCompletedPhone(event.target.value)}
+                                        placeholder="999 000 000"
+                                    />
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            onClick={() => sendWhatsapp('ticket')}
+                                            className="bg-emerald-600 text-white hover:bg-emerald-700"
+                                        >
+                                            <MessageCircle className="size-3.5" />
+                                            WhatsApp Ticket
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            onClick={() => sendWhatsapp('a4')}
+                                        >
+                                            <MessageCircle className="size-3.5 text-emerald-600" />
+                                            WhatsApp A4
+                                        </Button>
+                                    </div>
+                                </div>
+
+                                <DialogFooter>
+                                    <Button type="button" className="w-full" onClick={() => setCompletedSale(null)}>
+                                        Listo / Nueva venta
+                                    </Button>
+                                </DialogFooter>
+                            </div>
+                        );
+                    })()}
+                </DialogContent>
+            </Dialog>
 
             <Dialog open={Boolean(detailSale)} onOpenChange={(open) => !open && setDetailSale(null)}>
                 <DialogContent className="sm:max-w-md">

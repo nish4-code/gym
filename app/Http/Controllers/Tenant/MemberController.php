@@ -367,6 +367,27 @@ class MemberController extends Controller
             ->with('success', 'Socio actualizado.');
     }
 
+    public function toggleBlock(Member $member): RedirectResponse
+    {
+        $this->authorize('update', $member);
+
+        $wasActive = $member->isActive();
+        $nextStatus = $wasActive ? MemberStatus::Frozen : MemberStatus::Active;
+
+        $member->update(['status' => $nextStatus->value]);
+
+        AuditLogger::log($wasActive ? 'member.blocked' : 'member.unblocked', $member, [
+            'full_name' => $member->fullName(),
+            'status' => $nextStatus->value,
+        ], TenantContext::get());
+
+        $message = $wasActive
+            ? "Acceso bloqueado para {$member->fullName()}. Seguirá en el sistema pero no podrá ingresar."
+            : "Acceso desbloqueado para {$member->fullName()}.";
+
+        return back()->with('success', $message);
+    }
+
     public function destroy(Member $member): RedirectResponse
     {
         $this->authorize('delete', $member);

@@ -139,6 +139,65 @@ class AccessController extends Controller
         ]);
     }
 
+    public function history(Request $request): Response
+    {
+        $this->authorize('viewAny', AccessLog::class);
+
+        $search = trim($request->string('search')->toString());
+        $from = $request->string('from')->toString();
+        $to = $request->string('to')->toString();
+        $direction = $request->string('direction')->toString();
+        $result = $request->string('result')->toString();
+
+        $logs = AccessLog::query()
+            ->with(['member', 'session.gymClass', 'registeredBy'])
+            ->when($from !== '', fn ($query) => $query->whereDate('checked_in_at', '>=', $from))
+            ->when($to !== '', fn ($query) => $query->whereDate('checked_in_at', '<=', $to))
+            ->when($direction !== '', fn ($query) => $query->where('direction', $direction))
+            ->when($result === 'granted', fn ($query) => $query->where('granted', true))
+            ->when($result === 'denied', fn ($query) => $query->where('granted', false))
+            ->when($search !== '', function ($query) use ($search) {
+                $query->whereHas('member', function ($q) use ($search) {
+                    $q->where('first_name', 'like', "%{$search}%")
+                        ->orWhere('last_name', 'like', "%{$search}%")
+                        ->orWhere('document_number', 'like', "%{$search}%")
+                        ->orWhere('access_code', 'like', "%{$search}%");
+                });
+            })
+            ->orderByDesc('checked_in_at')
+            ->paginate(20)
+            ->withQueryString();
+
+        return Inertia::render('tenant/access/history', [
+            'logs' => $logs->through(fn (AccessLog $log) => [
+                'id' => $log->id,
+                'checked_in_at' => $log->checked_in_at?->toIso8601String(),
+                'direction' => $log->direction->value,
+                'direction_label' => $log->direction->label(),
+                'method' => $log->method->value,
+                'method_label' => $log->method->label(),
+                'granted' => $log->granted,
+                'reason' => $log->reason,
+                'notes' => $log->notes,
+                'member' => [
+                    'id' => $log->member?->id,
+                    'full_name' => $log->member?->fullName(),
+                    'access_code' => $log->member?->access_code,
+                    'document_number' => $log->member?->document_number,
+                ],
+                'class_name' => $log->session?->gymClass?->name,
+                'registered_by' => $log->registeredBy?->name,
+            ]),
+            'filters' => [
+                'search' => $search,
+                'from' => $from,
+                'to' => $to,
+                'direction' => $direction,
+                'result' => $result,
+            ],
+        ]);
+    }
+
     public function lookup(Request $request): JsonResponse
     {
         $this->authorize('viewAny', AccessLog::class);
@@ -189,7 +248,7 @@ class AccessController extends Controller
         if ($direction === AccessDirection::In) {
             if (! $member->isActive()) {
                 $granted = false;
-                $reason = 'Cliente inactivo';
+                $reason = $member->status->value === 'frozen' ? 'Acceso bloqueado' : 'Cliente inactivo';
             } elseif (! $membership) {
                 $granted = false;
                 $reason = 'Sin membresía vigente';

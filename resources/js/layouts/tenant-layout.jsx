@@ -6,9 +6,11 @@ import {
     CalendarCheck,
     CheckCheck,
     ChevronDown,
+    ChevronRight,
     ClipboardCheck,
     CreditCard,
     Dumbbell,
+    History,
     KeyRound,
     LayoutDashboard,
     LogOut,
@@ -19,6 +21,7 @@ import {
     PanelLeftClose,
     PanelLeftOpen,
     Pin,
+    Receipt,
     Search,
     ShieldCheck,
     ShoppingBag,
@@ -128,8 +131,78 @@ function isNavItemActive(url, item) {
     return pathname === item.href || pathname.startsWith(`${item.href}/`);
 }
 
+function NavBranch({ item, url, onNavigate }) {
+    const visibleChildren = (item.children ?? []).filter(Boolean);
+
+    if (visibleChildren.length === 0) {
+        return null;
+    }
+
+    if (visibleChildren.length === 1) {
+        const only = visibleChildren[0];
+        return <NavLink item={only} active={isNavItemActive(url, only)} onNavigate={onNavigate} />;
+    }
+
+    const hasActiveChild = visibleChildren.some((child) => isNavItemActive(url, child));
+    const [open, setOpen] = useState(hasActiveChild);
+
+    useEffect(() => {
+        if (hasActiveChild) {
+            setOpen(true);
+        }
+    }, [hasActiveChild]);
+
+    const Icon = item.icon;
+
+    return (
+        <div className="space-y-0.5">
+            <button
+                type="button"
+                onClick={() => setOpen((current) => !current)}
+                className={cn(
+                    'group relative flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                    hasActiveChild
+                        ? 'text-sidebar-accent-foreground'
+                        : 'text-sidebar-foreground/65 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground',
+                )}
+            >
+                <Icon className={cn('size-4 shrink-0', hasActiveChild ? 'text-primary' : 'text-current')} />
+                <span className="truncate">{item.label}</span>
+                <ChevronRight
+                    className={cn(
+                        'ml-auto size-3.5 shrink-0 text-muted-foreground transition-transform duration-200 ease-out',
+                        open && 'rotate-90',
+                    )}
+                />
+            </button>
+
+            <div
+                className={cn(
+                    'grid transition-all duration-200 ease-out',
+                    open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
+                )}
+            >
+                <div className="overflow-hidden">
+                    <div className="ml-4 space-y-0.5 border-l border-sidebar-border py-0.5 pl-2.5">
+                        {visibleChildren.map((child) => (
+                            <NavLink
+                                key={child.href}
+                                item={child}
+                                active={isNavItemActive(url, child)}
+                                onNavigate={onNavigate}
+                            />
+                        ))}
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+}
+
 function NavGroup({ label, items, url, onNavigate }) {
-    const visible = items.filter(Boolean);
+    const visible = items
+        .filter(Boolean)
+        .filter((item) => (!item.children ? true : item.children.filter(Boolean).length > 0));
 
     if (visible.length === 0) {
         return null;
@@ -142,14 +215,18 @@ function NavGroup({ label, items, url, onNavigate }) {
                     {label}
                 </p>
             )}
-            {visible.map((item) => (
-                <NavLink
-                    key={item.href}
-                    item={item}
-                    active={isNavItemActive(url, item)}
-                    onNavigate={onNavigate}
-                />
-            ))}
+            {visible.map((item) =>
+                item.children ? (
+                    <NavBranch key={item.id ?? item.label} item={item} url={url} onNavigate={onNavigate} />
+                ) : (
+                    <NavLink
+                        key={item.href}
+                        item={item}
+                        active={isNavItemActive(url, item)}
+                        onNavigate={onNavigate}
+                    />
+                ),
+            )}
         </div>
     );
 }
@@ -159,36 +236,92 @@ function buildNavGroups(tenant, permissions) {
 
     return [
         {
-            label: 'Principal',
+            label: null,
             items: [{ label: 'Panel', href: '/app', icon: LayoutDashboard, exact: true }],
         },
         {
-            label: 'Personas',
+            label: 'Gestión',
             items: [
-                modules.includes('members') &&
-                    permissions.view_members && { label: 'Clientes', href: '/app/members', icon: Users },
-                modules.includes('members') &&
-                    permissions.manage_membership_plans && {
-                        label: 'Planes y precios',
-                        href: '/app/membership-plans',
-                        icon: CreditCard,
+                modules.includes('members') && {
+                    id: 'members-group',
+                    label: 'Clientes',
+                    icon: Users,
+                    children: [
+                        permissions.view_members && {
+                            label: 'Listado de clientes',
+                            href: '/app/members',
+                            icon: Users,
+                        },
+                        permissions.manage_membership_plans && {
+                            label: 'Planes y precios',
+                            href: '/app/membership-plans',
+                            icon: CreditCard,
+                        },
+                    ],
+                },
+                modules.includes('payments') && {
+                    id: 'finance-group',
+                    label: 'Ventas y finanzas',
+                    icon: Wallet,
+                    children: [
+                        permissions.view_billing && {
+                            label: 'Punto de venta',
+                            href: '/app/pos',
+                            icon: ShoppingBag,
+                            exact: true,
+                        },
+                        permissions.view_billing && {
+                            label: 'Ventas POS',
+                            href: '/app/pos/sales',
+                            icon: Receipt,
+                        },
+                        permissions.view_billing && {
+                            label: 'Cobros y recibos',
+                            href: '/app/invoices',
+                            icon: Wallet,
+                        },
+                        permissions.manage_cash && {
+                            label: 'Caja de efectivo',
+                            href: '/app/cash',
+                            icon: Wallet,
+                        },
+                        permissions.view_billing && {
+                            label: 'Ingresos y gastos',
+                            href: '/app/finances',
+                            icon: TrendingUp,
+                        },
+                    ],
+                },
+                modules.includes('access') &&
+                    permissions.view_access && {
+                        id: 'access-group',
+                        label: 'Asistencia',
+                        icon: KeyRound,
+                        children: [
+                            {
+                                label: 'Marcar asistencia',
+                                href: '/app/access',
+                                icon: KeyRound,
+                                exact: true,
+                            },
+                            {
+                                label: 'Historial',
+                                href: '/app/access/history',
+                                icon: History,
+                            },
+                        ],
                     },
-                permissions.manage_team && { label: 'Equipo', href: '/app/team', icon: ShieldCheck },
+                modules.includes('classes') &&
+                    permissions.view_classes && {
+                        label: 'Clases',
+                        href: '/app/classes',
+                        icon: CalendarCheck,
+                    },
             ],
         },
         {
-            label: 'Operación',
+            label: 'Administración',
             items: [
-                modules.includes('payments') &&
-                    permissions.view_billing && { label: 'Cobros', href: '/app/invoices', icon: Wallet },
-                modules.includes('payments') &&
-                    permissions.view_billing && { label: 'Punto de venta', href: '/app/pos', icon: ShoppingBag },
-                modules.includes('payments') &&
-                    permissions.view_billing && { label: 'Ingresos y gastos', href: '/app/finances', icon: TrendingUp },
-                modules.includes('classes') &&
-                    permissions.view_classes && { label: 'Clases', href: '/app/classes', icon: CalendarCheck },
-                modules.includes('access') &&
-                    permissions.view_access && { label: 'Asistencia', href: '/app/access', icon: KeyRound },
                 modules.includes('maintenance') &&
                     permissions.view_incidents &&
                     permissions.view_inventory &&
@@ -197,24 +330,23 @@ function buildNavGroups(tenant, permissions) {
                         href: '/app/operations',
                         icon: ClipboardCheck,
                     },
-            ],
-        },
-        {
-            label: 'Análisis',
-            items: [
                 modules.includes('reports') &&
-                    permissions.view_reports && { label: 'Informes', href: '/app/reports', icon: BarChart3 },
-            ],
-        },
-        {
-            label: 'Comunicación',
-            items: [
+                    permissions.view_reports && {
+                        label: 'Reportes',
+                        href: '/app/reports',
+                        icon: BarChart3,
+                    },
                 modules.includes('communication') &&
                     permissions.view_announcements && {
                         label: 'Avisos',
                         href: '/app/announcements',
                         icon: Megaphone,
                     },
+                permissions.manage_team && {
+                    label: 'Equipo',
+                    href: '/app/team',
+                    icon: ShieldCheck,
+                },
             ],
         },
     ];
@@ -233,10 +365,10 @@ function SidebarContent({ tenant, availableModules, groups, url, onNavigate }) {
                 <Brand tenant={tenant} />
             </div>
 
-            <nav className="flex-1 overflow-y-auto px-3 pb-4">
-                {groups.map((group) => (
+            <nav className="flex-1 overflow-y-auto px-3 py-3">
+                {groups.map((group, idx) => (
                     <NavGroup
-                        key={group.label}
+                        key={group.label ?? idx}
                         label={group.label}
                         items={group.items}
                         url={url}
@@ -244,20 +376,6 @@ function SidebarContent({ tenant, availableModules, groups, url, onNavigate }) {
                     />
                 ))}
             </nav>
-
-            <div className="border-t border-sidebar-border p-3">
-                <div className="rounded-xl border bg-card p-3">
-                    <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-xs font-medium text-muted-foreground">
-                            {tenant?.plan?.name ?? 'Sin plan'}
-                        </span>
-                        <StatusBadge status={tenant?.status} />
-                    </div>
-                    <p className="mt-1 truncate text-xs text-muted-foreground/80">
-                        {modules.length} modulos activos
-                    </p>
-                </div>
-            </div>
         </div>
     );
 }
@@ -632,14 +750,10 @@ export function TenantLayout({ children }) {
     const groups = useMemo(() => buildNavGroups(tenant, permissions), [tenant, permissions]);
 
     const quickLinks = useMemo(() => {
-        const items = groups.flatMap((group) => group.items.filter(Boolean));
-
-        if (modules.includes('payments') && permissions.manage_cash) {
-            items.push({ label: 'Caja diaria', href: '/app/cash', icon: Wallet });
-        }
-
-        return items;
-    }, [groups, modules, permissions]);
+        return groups.flatMap((group) =>
+            group.items.filter(Boolean).flatMap((item) => (item.children ? item.children.filter(Boolean) : [item])),
+        );
+    }, [groups]);
 
     useEffect(() => {
         window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(sidebarOpen));
@@ -773,7 +887,7 @@ export function TenantLayout({ children }) {
                     </div>
                 </header>
 
-                <main className="w-full min-w-0 overflow-x-hidden px-3 py-5 sm:px-4 md:px-6 md:py-6 lg:px-8">{children}</main>
+                <main className="w-full min-w-0 overflow-x-clip px-3 py-5 sm:px-4 md:px-6 md:py-6 lg:px-8">{children}</main>
             </div>
 
             <Toaster theme={resolvedTheme} position="top-right" richColors closeButton />

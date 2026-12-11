@@ -10,8 +10,10 @@ use App\Models\PosSale;
 use App\Models\PosSaleItem;
 use App\Support\TenantContext;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\URL;
 
 class ReceiptController extends Controller
 {
@@ -19,6 +21,66 @@ class ReceiptController extends Controller
     {
         $this->authorize('view', $invoice);
 
+        return $this->renderInvoicePdf($request, $invoice);
+    }
+
+    public function publicInvoice(Request $request, Invoice $invoice): Response
+    {
+        return $this->renderInvoicePdf($request, $invoice);
+    }
+
+    public function posSale(Request $request, PosSale $sale): Response
+    {
+        $this->authorize('viewAny', Invoice::class);
+
+        return $this->renderPosSalePdf($request, $sale);
+    }
+
+    public function publicPosSale(Request $request, PosSale $sale): Response
+    {
+        return $this->renderPosSalePdf($request, $sale);
+    }
+
+    public function signedLinks(Request $request, string $type, string $id): JsonResponse
+    {
+        $this->authorize('viewAny', Invoice::class);
+
+        if ($type === 'invoice') {
+            $invoice = Invoice::findOrFail($id);
+            $this->authorize('view', $invoice);
+
+            return response()->json([
+                'ticket' => URL::signedRoute('tenant.public-receipts.invoice', [
+                    'invoice' => $invoice->id,
+                    'format' => 'ticket',
+                ]),
+                'a4' => URL::signedRoute('tenant.public-receipts.invoice', [
+                    'invoice' => $invoice->id,
+                    'format' => 'a4',
+                ]),
+            ]);
+        }
+
+        if ($type === 'pos') {
+            $sale = PosSale::findOrFail($id);
+
+            return response()->json([
+                'ticket' => URL::signedRoute('tenant.public-receipts.pos', [
+                    'sale' => $sale->id,
+                    'format' => 'ticket',
+                ]),
+                'a4' => URL::signedRoute('tenant.public-receipts.pos', [
+                    'sale' => $sale->id,
+                    'format' => 'a4',
+                ]),
+            ]);
+        }
+
+        abort(404);
+    }
+
+    private function renderInvoicePdf(Request $request, Invoice $invoice): Response
+    {
         $invoice->load([
             'member',
             'membership.plan',
@@ -67,10 +129,8 @@ class ReceiptController extends Controller
         ]);
     }
 
-    public function posSale(Request $request, PosSale $sale): Response
+    private function renderPosSalePdf(Request $request, PosSale $sale): Response
     {
-        $this->authorize('viewAny', Invoice::class);
-
         $sale->load(['member', 'user', 'items']);
 
         $payments = is_array($sale->payment_breakdown) && count($sale->payment_breakdown) > 0

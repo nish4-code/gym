@@ -45,6 +45,11 @@ Route::get('/', function () {
 })->name('home');
 
 Route::middleware(EnsureTenantExists::class)->group(function () {
+    Route::middleware('signed')->group(function () {
+        Route::get('/boleta/invoice/{invoice}', [ReceiptController::class, 'publicInvoice'])->name('tenant.public-receipts.invoice');
+        Route::get('/boleta/pos/{sale}', [ReceiptController::class, 'publicPosSale'])->name('tenant.public-receipts.pos');
+    });
+
     Route::middleware('guest:web')->group(function () {
         Route::get('/login', [TenantAuthController::class, 'create'])->name('tenant.login');
         Route::post('/login', [TenantAuthController::class, 'store'])->name('tenant.login.store');
@@ -69,6 +74,7 @@ Route::middleware(EnsureTenantExists::class)->group(function () {
             Route::get('/app/members/{member}', [MemberController::class, 'show'])->name('tenant.members.show');
             Route::get('/app/members/{member}/edit', [MemberController::class, 'edit'])->name('tenant.members.edit');
             Route::patch('/app/members/{member}', [MemberController::class, 'update'])->name('tenant.members.update');
+            Route::patch('/app/members/{member}/toggle-block', [MemberController::class, 'toggleBlock'])->name('tenant.members.toggle-block');
             Route::delete('/app/members/{member}', [MemberController::class, 'destroy'])->name('tenant.members.destroy');
 
             Route::post('/app/members/{member}/memberships', [MembershipController::class, 'store'])->name('tenant.memberships.store');
@@ -100,6 +106,7 @@ Route::middleware(EnsureTenantExists::class)->group(function () {
 
         Route::middleware('module:access')->group(function () {
             Route::get('/app/access', [AccessController::class, 'index'])->name('tenant.access.index');
+            Route::get('/app/access/history', [AccessController::class, 'history'])->name('tenant.access.history');
             Route::get('/app/access/members', [AccessController::class, 'lookup'])->middleware('throttle:120,1')->name('tenant.access.members');
             Route::post('/app/access', [AccessController::class, 'store'])->name('tenant.access.store');
         });
@@ -154,6 +161,7 @@ Route::middleware(EnsureTenantExists::class)->group(function () {
             Route::post('/app/cash/{cashSession}/close', [CashSessionController::class, 'close'])->name('tenant.cash.close');
 
             Route::get('/app/pos', [PosController::class, 'index'])->name('tenant.pos.index');
+            Route::get('/app/pos/sales', [PosController::class, 'sales'])->name('tenant.pos.sales');
             Route::get('/app/pos/members', [PosController::class, 'lookupMembers'])->middleware('throttle:120,1')->name('tenant.pos.members');
             Route::post('/app/pos/stock', [PosController::class, 'storeStock'])->name('tenant.pos.stock.store');
             Route::post('/app/pos/products', [PosController::class, 'storeProduct'])->name('tenant.pos.products.store');
@@ -166,6 +174,7 @@ Route::middleware(EnsureTenantExists::class)->group(function () {
 
             Route::get('/app/receipts/invoice/{invoice}', [ReceiptController::class, 'invoice'])->name('tenant.receipts.invoice');
             Route::get('/app/receipts/pos/{sale}', [ReceiptController::class, 'posSale'])->name('tenant.receipts.pos');
+            Route::get('/app/receipts/{type}/{id}/links', [ReceiptController::class, 'signedLinks'])->name('tenant.receipts.links');
         });
     });
 });

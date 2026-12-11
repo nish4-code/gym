@@ -209,9 +209,7 @@ class FinanceController extends Controller
 
         $expense = DB::transaction(function () use ($data, $user) {
             $isCash = $data['payment_method'] === PaymentMethod::Cash->value;
-            $session = $isCash
-                ? CashSession::where('status', CashSessionStatus::Open->value)->latest('opened_at')->first()
-                : null;
+            $session = $isCash ? CashSession::openOrCurrent($user) : null;
 
             $expense = Expense::create([
                 'category' => $data['category'],

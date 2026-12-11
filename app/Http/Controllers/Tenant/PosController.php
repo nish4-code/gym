@@ -34,30 +34,37 @@ class PosController extends Controller
     {
         $this->authorize('viewAny', Invoice::class);
 
+        $salesByItem = PosSaleItem::query()
+            ->whereNotNull('inventory_item_id')
+            ->selectRaw('inventory_item_id, SUM(quantity) as total_qty, SUM(subtotal_cents) as total_cents')
+            ->groupBy('inventory_item_id')
+            ->get()
+            ->keyBy('inventory_item_id');
+
         $products = InventoryItem::query()
             ->where('is_active', true)
             ->where('is_sellable', true)
             ->orderBy('category')
             ->orderBy('name')
             ->get()
-            ->map(fn (InventoryItem $item) => [
-                'id' => $item->id,
-                'name' => $item->name,
-                'sku' => $item->sku,
-                'category' => $item->category,
-                'unit' => $item->unit,
-                'stock' => $item->stock,
-                'min_stock' => $item->min_stock,
-                'unit_cost_cents' => $item->unit_cost_cents,
-                'sale_price_cents' => $item->sale_price_cents,
-                'is_low_stock' => $item->isLowStock(),
-            ]);
+            ->map(function (InventoryItem $item) use ($salesByItem) {
+                $sold = $salesByItem->get($item->id);
 
-        $sales = PosSale::query()
-            ->with(['member', 'user', 'items'])
-            ->latest('sold_at')
-            ->paginate(12)
-            ->withQueryString();
+                return [
+                    'id' => $item->id,
+                    'name' => $item->name,
+                    'sku' => $item->sku,
+                    'category' => $item->category,
+                    'unit' => $item->unit,
+                    'stock' => $item->stock,
+                    'min_stock' => $item->min_stock,
+                    'unit_cost_cents' => $item->unit_cost_cents,
+                    'sale_price_cents' => $item->sale_price_cents,
+                    'is_low_stock' => $item->isLowStock(),
+                    'sold_count' => (int) ($sold->total_qty ?? 0),
+                    'sold_total_cents' => (int) ($sold->total_cents ?? 0),
+                ];
+            });
 
         $recentMovements = InventoryMovement::query()
             ->with(['item', 'user'])
@@ -81,8 +88,80 @@ class PosController extends Controller
             ->latest('opened_at')
             ->first();
 
+        $lastSaleId = $request->session()->get('pos_sale_id');
+        $lastSale = $lastSaleId
+            ? PosSale::query()->with(['member', 'user', 'items'])->find($lastSaleId)
+            : null;
+
         return Inertia::render('tenant/pos/index', [
             'products' => $products,
+            'last_sale' => $lastSale ? [
+                'id' => $lastSale->id,
+                'number' => $lastSale->number,
+                'total_cents' => $lastSale->total_cents,
+                'payment_method' => $lastSale->payment_method,
+                'payment_method_label' => $this->methodLabel($lastSale->payment_method),
+                'payment_breakdown' => $lastSale->payment_breakdown,
+                'reference' => $lastSale->reference,
+                'notes' => $lastSale->notes,
+                'sold_at' => $lastSale->sold_at?->toIso8601String(),
+                'member_name' => $lastSale->member?->fullName(),
+                'member_document' => $lastSale->member?->document_number,
+                'member_phone' => $lastSale->member?->phone,
+                'user_name' => $lastSale->user?->name,
+                'items' => $lastSale->items->map(fn (PosSaleItem $item) => [
+                    'id' => $item->id,
+                    'product_name' => $item->product_name,
+                    'quantity' => $item->quantity,
+                    'unit_price_cents' => $item->unit_price_cents,
+                    'subtotal_cents' => $item->subtotal_cents,
+                ])->values()->all(),
+            ] : null,
+            'recent_stock_entries' => $recentMovements,
+            'methods' => array_map(
+                fn (PaymentMethod $method) => ['value' => $method->value, 'label' => $method->label()],
+                PaymentMethod::cases(),
+            ),
+            'cash_open' => $openCash !== null,
+            'can_sell' => $request->user()->can('create', Invoice::class),
+            'can_manage_products' => $request->user()->role->canManageBilling(),
+            'can_manage_cash' => $request->user()->role->canManageCash(),
+        ]);
+    }
+
+    public function sales(Request $request): Response
+    {
+        $this->authorize('viewAny', Invoice::class);
+
+        $search = trim($request->string('search')->toString());
+        $method = $request->string('method')->toString();
+        $from = $request->string('from')->toString();
+        $to = $request->string('to')->toString();
+
+        $sales = PosSale::query()
+            ->with(['member', 'user', 'items'])
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($sub) use ($search) {
+                    $sub->where('number', 'like', "%{$search}%")
+                        ->orWhere('reference', 'like', "%{$search}%")
+                        ->orWhereHas('member', function ($m) use ($search) {
+                            $m->where('first_name', 'like', "%{$search}%")
+                                ->orWhere('last_name', 'like', "%{$search}%")
+                                ->orWhere('document_number', 'like', "%{$search}%");
+                        })
+                        ->orWhereHas('items', function ($i) use ($search) {
+                            $i->where('product_name', 'like', "%{$search}%");
+                        });
+                });
+            })
+            ->when($method !== '', fn ($query) => $query->where('payment_method', $method))
+            ->when($from !== '', fn ($query) => $query->whereDate('sold_at', '>=', $from))
+            ->when($to !== '', fn ($query) => $query->whereDate('sold_at', '<=', $to))
+            ->latest('sold_at')
+            ->paginate(15)
+            ->withQueryString();
+
+        return Inertia::render('tenant/pos/sales', [
             'sales' => $sales->through(fn (PosSale $sale) => [
                 'id' => $sale->id,
                 'number' => $sale->number,
@@ -105,16 +184,19 @@ class PosController extends Controller
                     'subtotal_cents' => $item->subtotal_cents,
                 ])->values()->all(),
             ]),
-            'recent_stock_entries' => $recentMovements,
-            'methods' => array_map(
-                fn (PaymentMethod $method) => ['value' => $method->value, 'label' => $method->label()],
-                PaymentMethod::cases(),
-            ),
-            'income_summary' => IncomeSummary::current(),
-            'cash_open' => $openCash !== null,
-            'can_sell' => $request->user()->can('create', Invoice::class),
-            'can_manage_products' => $request->user()->role->canManageBilling(),
-            'can_manage_cash' => $request->user()->role->canManageCash(),
+            'filters' => [
+                'search' => $search,
+                'method' => $method,
+                'from' => $from,
+                'to' => $to,
+            ],
+            'methods' => [
+                ...array_map(
+                    fn (PaymentMethod $item) => ['value' => $item->value, 'label' => $item->label()],
+                    PaymentMethod::cases(),
+                ),
+                ['value' => 'mixed', 'label' => 'Pago mixto'],
+            ],
         ]);
     }
 
@@ -389,9 +471,7 @@ class PosController extends Controller
                 $cashCents = $paymentMethod === PaymentMethod::Cash->value ? $totalCents : 0;
             }
 
-            $session = $cashCents > 0
-                ? CashSession::where('status', CashSessionStatus::Open->value)->latest('opened_at')->first()
-                : null;
+            $session = $cashCents > 0 ? CashSession::openOrCurrent($user) : null;
 
             $number = $this->nextSaleNumber($tenantId);
             $now = now();
@@ -458,7 +538,9 @@ class PosController extends Controller
             'payment_method' => $sale->payment_method,
         ], TenantContext::get());
 
-        return back()->with('success', "Venta {$sale->number} registrada correctamente.");
+        return back()
+            ->with('success', "Venta {$sale->number} registrada correctamente.")
+            ->with('pos_sale_id', $sale->id);
     }
 
     private function nextSaleNumber(string $tenantId): string

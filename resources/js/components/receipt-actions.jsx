@@ -23,65 +23,78 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatCurrency, formatDate, formatDateTime } from '@/lib/format';
 
-export function buildWhatsappText(receipt, gymName, format = 'ticket') {
+export async function sendReceiptViaWhatsapp({ receipt, format = 'ticket', phone, gymName }) {
+    const digits = (phone || '').replace(/\D/g, '');
+
+    if (!digits) {
+        toast.error('Ingresa un número de WhatsApp válido.');
+        return false;
+    }
+
+    const normalized = digits.length === 9 ? `51${digits}` : digits;
     const formatLabel = format === 'a4' ? 'A4' : 'Ticket 80mm';
-    const pdfUrl =
-        typeof window !== 'undefined' ? `${window.location.origin}${receipt.backendPath}?format=${format}` : '';
+    const filename = `boleta-${receipt.number}-${format}.pdf`;
 
-    const lines = [
-        `*${(gymName || 'GIMNASIO').toUpperCase()}*`,
-        `Boleta (${formatLabel}): ${receipt.number}`,
-        `Fecha: ${receipt.dateLabel}`,
-        `Cliente: ${receipt.customerName}`,
-    ];
+    let signedUrl = `${window.location.origin}${receipt.backendPath}?format=${format}`;
 
-    if (receipt.customerDocument) {
-        lines.push(`Documento: ${receipt.customerDocument}`);
+    try {
+        const res = await fetch(`/app/receipts/${receipt.type}/${receipt.id}/links`, {
+            headers: { Accept: 'application/json' },
+            credentials: 'same-origin',
+        });
+
+        if (res.ok) {
+            const data = await res.json();
+            if (data?.[format]) {
+                signedUrl = data[format];
+            }
+        }
+    } catch {
+        signedUrl = `${window.location.origin}${receipt.backendPath}?format=${format}`;
     }
 
-    if (receipt.validityLabel) {
-        lines.push(`Vigencia: ${receipt.validityLabel}`);
+    const shortMessage = [
+        `Hola, te enviamos tu boleta *${receipt.number}* de *${(gymName || 'GIMNASIO').toUpperCase()}* (${formatCurrency(receipt.total_cents)}).`,
+        `Ver / descargar PDF (${formatLabel}): ${signedUrl}`,
+    ].join('\n');
+
+    try {
+        if (typeof navigator !== 'undefined' && navigator.canShare) {
+            const pdfRes = await fetch(`${receipt.backendPath}?format=${format}`, { credentials: 'same-origin' });
+            if (pdfRes.ok) {
+                const blob = await pdfRes.blob();
+                const file = new File([blob], filename, { type: 'application/pdf' });
+                if (navigator.canShare({ files: [file] })) {
+                    await navigator.share({
+                        files: [file],
+                        title: `Boleta ${receipt.number}`,
+                        text: shortMessage,
+                    });
+                    return true;
+                }
+            }
+        }
+    } catch (error) {
+        if (error?.name === 'AbortError') {
+            return false;
+        }
     }
 
-    lines.push('------------------------');
+    const anchor = document.createElement('a');
+    anchor.href = `${receipt.backendPath}?format=${format}&download=1`;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
 
-    for (const item of receipt.items) {
-        const qtyPrefix = item.quantity > 1 ? `${item.quantity}x ` : '';
-        lines.push(`${qtyPrefix}${item.name} — ${formatCurrency(item.subtotal_cents)}`);
-    }
+    window.open(
+        `https://wa.me/${normalized}?text=${encodeURIComponent(shortMessage)}`,
+        '_blank',
+        'noopener,noreferrer',
+    );
+    toast.success('PDF descargado y WhatsApp abierto con enlace directo al comprobante.');
 
-    lines.push('------------------------');
-    lines.push(`*TOTAL: ${formatCurrency(receipt.total_cents)}*`);
-
-    if (receipt.paid_cents !== undefined && receipt.paid_cents !== null) {
-        lines.push(`Pagado: ${formatCurrency(receipt.paid_cents)}`);
-    }
-
-    if (receipt.balance_cents > 0) {
-        lines.push(`Saldo pendiente: ${formatCurrency(receipt.balance_cents)}`);
-    }
-
-    if (receipt.payments?.length > 0) {
-        const summary = receipt.payments
-            .map((part) => `${part.label}: ${formatCurrency(part.amount_cents)}`)
-            .join(' | ');
-        lines.push(`Forma de pago: ${summary}`);
-    } else if (receipt.paymentLabel) {
-        lines.push(`Forma de pago: ${receipt.paymentLabel}`);
-    }
-
-    if (receipt.statusLabel) {
-        lines.push(`Estado: ${receipt.statusLabel}`);
-    }
-
-    if (pdfUrl) {
-        lines.push(`PDF (${formatLabel}): ${pdfUrl}`);
-    }
-
-    lines.push('------------------------');
-    lines.push('Gracias por entrenar con nosotros.');
-
-    return lines.join('\n');
+    return true;
 }
 
 export function buildPosReceipt(sale) {
@@ -171,32 +184,21 @@ export function ReceiptActions({ receipt, disabled = false }) {
     const gymName = tenant?.name ?? 'Pulso';
     const [phoneModal, setPhoneModal] = useState(null);
     const [phoneInput, setPhoneInput] = useState('');
+    const [sending, setSending] = useState(false);
 
     const isDisabled = disabled || !receipt;
 
-    const openWhatsapp = (rawPhone, format) => {
-        const digits = (rawPhone || '').replace(/\D/g, '');
-
-        if (!digits) {
-            toast.error('Ingresa un número de WhatsApp válido.');
-            return false;
-        }
-
-        const normalized = digits.length === 9 ? `51${digits}` : digits;
-        const text = buildWhatsappText(receipt, gymName, format);
-        window.open(`https://wa.me/${normalized}?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
-        return true;
-    };
-
-    const handleWhatsappFormat = (format) => {
-        if (isDisabled) {
+    const handleWhatsappFormat = async (format) => {
+        if (isDisabled || sending) {
             return;
         }
 
         const digits = (receipt.customerPhone || '').replace(/\D/g, '');
 
         if (digits) {
-            openWhatsapp(digits, format);
+            setSending(true);
+            await sendReceiptViaWhatsapp({ receipt, format, phone: digits, gymName });
+            setSending(false);
             return;
         }
 
@@ -204,14 +206,23 @@ export function ReceiptActions({ receipt, disabled = false }) {
         setPhoneModal({ format });
     };
 
-    const submitPhoneModal = (event) => {
+    const submitPhoneModal = async (event) => {
         event.preventDefault();
 
-        if (!phoneModal) {
+        if (!phoneModal || sending) {
             return;
         }
 
-        if (openWhatsapp(phoneInput, phoneModal.format)) {
+        setSending(true);
+        const ok = await sendReceiptViaWhatsapp({
+            receipt,
+            format: phoneModal.format,
+            phone: phoneInput,
+            gymName,
+        });
+        setSending(false);
+
+        if (ok) {
             setPhoneModal(null);
         }
     };
@@ -249,22 +260,23 @@ export function ReceiptActions({ receipt, disabled = false }) {
                                 type="button"
                                 variant="outline"
                                 size="icon"
+                                disabled={sending}
                                 aria-label={`Enviar boleta ${receipt.number} por WhatsApp`}
-                                title="Enviar por WhatsApp (Ticket / A4)"
+                                title="Enviar PDF por WhatsApp (Ticket / A4)"
                             >
                                 <MessageCircle className="size-4 text-emerald-600 dark:text-emerald-400" />
                             </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-48">
-                            <DropdownMenuLabel>Enviar por WhatsApp</DropdownMenuLabel>
+                            <DropdownMenuLabel>Enviar PDF por WhatsApp</DropdownMenuLabel>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem onClick={() => handleWhatsappFormat('ticket')}>
                                 <Receipt className="size-4" />
-                                Enviar Ticket 80mm
+                                PDF Ticket 80mm
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => handleWhatsappFormat('a4')}>
                                 <FileText className="size-4" />
-                                Enviar Formato A4
+                                PDF Formato A4
                             </DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
@@ -317,7 +329,7 @@ export function ReceiptActions({ receipt, disabled = false }) {
             <Dialog open={Boolean(phoneModal)} onOpenChange={(open) => !open && setPhoneModal(null)}>
                 <DialogContent className="sm:max-w-sm">
                     <DialogHeader>
-                        <DialogTitle>Enviar por WhatsApp</DialogTitle>
+                        <DialogTitle>Enviar PDF por WhatsApp</DialogTitle>
                         <DialogDescription>
                             Boleta {receipt?.number} ({phoneModal?.format === 'a4' ? 'Formato A4' : 'Ticket 80mm'}).
                         </DialogDescription>
@@ -337,9 +349,13 @@ export function ReceiptActions({ receipt, disabled = false }) {
                             <Button type="button" variant="outline" onClick={() => setPhoneModal(null)}>
                                 Cancelar
                             </Button>
-                            <Button type="submit" className="bg-emerald-600 text-white hover:bg-emerald-700">
+                            <Button
+                                type="submit"
+                                disabled={sending}
+                                className="bg-emerald-600 text-white hover:bg-emerald-700"
+                            >
                                 <MessageCircle className="size-4" />
-                                Enviar
+                                Enviar PDF
                             </Button>
                         </DialogFooter>
                     </form>

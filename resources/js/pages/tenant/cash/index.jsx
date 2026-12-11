@@ -123,13 +123,21 @@ export default function CashIndex({ session, history, movement_types, can_manage
 
     const submitClose = (event) => {
         event.preventDefault();
+
+        if (!session) {
+            return;
+        }
+
         closeForm.transform((data) => ({
             counted_cents: Math.round(Number(data.counted || 0) * 100),
             notes: data.notes || null,
         }));
         closeForm.post(`/app/cash/${session.id}/close`, {
             preserveScroll: true,
-            onSuccess: () => setCloseOpen(false),
+            onSuccess: () => {
+                setCloseOpen(false);
+                closeForm.reset();
+            },
         });
     };
 
@@ -412,7 +420,7 @@ export default function CashIndex({ session, history, movement_types, can_manage
                 </DialogContent>
             </Dialog>
 
-            <Dialog open={closeOpen} onOpenChange={setCloseOpen}>
+            <Dialog open={closeOpen && Boolean(session)} onOpenChange={setCloseOpen}>
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>Cerrar turno y cuadrar caja</DialogTitle>
@@ -439,7 +447,7 @@ export default function CashIndex({ session, history, movement_types, can_manage
                         <div className="rounded-lg border bg-muted/30 p-3 text-sm">
                             <div className="flex items-center justify-between">
                                 <span className="text-muted-foreground">Esperado</span>
-                                <span className="font-medium">{formatCurrency(session.expected_cents)}</span>
+                                <span className="font-medium">{formatCurrency(session?.expected_cents ?? 0)}</span>
                             </div>
                             <div className="mt-1 flex items-center justify-between">
                                 <span className="text-muted-foreground">Diferencia</span>

@@ -326,7 +326,6 @@ class DashboardController extends Controller
                 'today_granted' => AccessLog::query()
                     ->whereBetween('checked_in_at', [$todayStart, $todayEnd])
                     ->where('granted', true)
-                    ->where('direction', 'in')
                     ->count(),
                 'today_denied' => AccessLog::query()
                     ->whereBetween('checked_in_at', [$todayStart, $todayEnd])

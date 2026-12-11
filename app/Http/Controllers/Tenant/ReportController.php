@@ -16,8 +16,12 @@ use App\Models\Membership;
 use App\Models\Payment;
 use App\Models\PosSale;
 use App\Support\AuditLogger;
+use App\Support\ReportBuilder;
+use App\Support\SimpleXlsxWriter;
 use App\Support\TenantContext;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Carbon;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -60,6 +64,9 @@ class ReportController extends Controller
         $accessStats = $showAccess ? $this->accessStats($start, $end) : null;
         $topClasses = $showClasses ? $this->topClasses($start, $end) : [];
 
+        $from = $request->string('from')->toString() ?: now()->startOfMonth()->toDateString();
+        $to = $request->string('to')->toString() ?: now()->toDateString();
+
         return Inertia::render('tenant/reports/index', [
             'mode' => $mode,
             'year' => $year,
@@ -69,6 +76,11 @@ class ReportController extends Controller
                 'label' => $periodLabel,
             ],
             'periods' => $this->periods(),
+            'filters' => [
+                'from' => $from,
+                'to' => $to,
+            ],
+            'catalog' => ReportBuilder::availableTypes($showBilling, $showMembers, $showAccess),
             'memberStats' => $memberStats,
             'billingStats' => $billingStats,
             'classStats' => $classStats,
@@ -85,12 +97,58 @@ class ReportController extends Controller
         ]);
     }
 
-    public function export(Request $request): StreamedResponse
+    public function export(Request $request): StreamedResponse|HttpResponse
     {
         $user = $request->user();
+        $tenant = TenantContext::get();
 
         abort_unless($user->role->canViewReports(), 403);
-        abort_unless(TenantContext::get()?->hasModule('payments') ?? false, 403);
+
+        $type = $request->string('type')->toString();
+
+        if ($type !== '') {
+            $format = $request->string('format')->toString() === 'excel' ? 'excel' : 'pdf';
+            $this->authorizeReportType($type, $tenant, $user);
+
+            $fromInput = $request->string('from')->toString();
+            $toInput = $request->string('to')->toString();
+
+            $start = $fromInput !== '' ? Carbon::parse($fromInput)->startOfDay() : now()->startOfMonth()->startOfDay();
+            $end = $toInput !== '' ? Carbon::parse($toInput)->endOfDay() : now()->endOfDay();
+
+            if ($start->gt($end)) {
+                [$start, $end] = [$end->copy()->startOfDay(), $start->copy()->endOfDay()];
+            }
+
+            $report = ReportBuilder::build($type, $start, $end);
+            $filenameBase = 'reporte-'.$type.'-'.$start->format('Ymd').'-'.$end->format('Ymd');
+
+            AuditLogger::log('reports.exported', null, [
+                'type' => $type,
+                'format' => $format,
+                'from' => $start->toDateString(),
+                'to' => $end->toDateString(),
+                'rows' => count($report['rows']),
+            ], $tenant);
+
+            if ($format === 'pdf') {
+                $pdf = Pdf::loadView('reports.pdf', [
+                    'tenant' => $tenant,
+                    'report' => $report,
+                    'generatedAt' => now()->format('d/m/Y H:i'),
+                ])->setPaper('a4', 'portrait');
+
+                if ($request->boolean('download')) {
+                    return $pdf->download($filenameBase.'.pdf');
+                }
+
+                return $pdf->stream($filenameBase.'.pdf');
+            }
+
+            return $this->exportExcel($report, $tenant?->name ?? 'Gimnasio', $filenameBase.'.xlsx');
+        }
+
+        abort_unless($tenant?->hasModule('payments') ?? false, 403);
 
         [$period, $start, $end] = $this->period($request);
 
@@ -133,6 +191,41 @@ class ReportController extends Controller
             fclose($handle);
         }, 'informe-'.$period.'.csv', [
             'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    private function authorizeReportType(string $type, $tenant, $user): void
+    {
+        $billingTypes = ['income', 'expenses', 'balance', 'pos_sales', 'debtors'];
+
+        if (in_array($type, $billingTypes, true)) {
+            abort_unless(($tenant?->hasModule('payments') ?? false) && $user->role->canViewBilling(), 403);
+
+            return;
+        }
+
+        if ($type === 'members') {
+            abort_unless($tenant?->hasModule('members') ?? false, 403);
+
+            return;
+        }
+
+        if ($type === 'attendance') {
+            abort_unless(($tenant?->hasModule('access') ?? false) && $user->role->canViewAccess(), 403);
+
+            return;
+        }
+
+        abort(404);
+    }
+
+    private function exportExcel(array $report, string $gymName, string $filename): HttpResponse
+    {
+        $binary = SimpleXlsxWriter::generate($report, $gymName, now()->format('d/m/Y H:i'));
+
+        return response($binary, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
         ]);
     }
 

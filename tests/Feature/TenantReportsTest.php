@@ -273,6 +273,60 @@ class TenantReportsTest extends TestCase
                 ->where('accessStats.entries', 0));
     }
 
+    public function test_reports_export_in_pdf_and_excel_formats_with_date_filters(): void
+    {
+        $tenant = $this->tenant();
+        $admin = $this->user($tenant, 'admin');
+        $member = $this->member($tenant);
+        $invoice = $this->invoice($tenant, $member, [
+            'number' => 'REC-2026-00901',
+            'amount_cents' => 12000,
+            'status' => InvoiceStatus::Paid->value,
+            'issue_date' => now()->toDateString(),
+            'due_date' => now()->addDays(30)->toDateString(),
+        ]);
+        $this->payment($tenant, $invoice, $member, 12000);
+
+        $from = now()->startOfMonth()->toDateString();
+        $to = now()->toDateString();
+
+        $pdfResponse = $this->actingAs($admin)
+            ->get("http://demo.localhost/app/reports/export?type=income&format=pdf&from={$from}&to={$to}&download=1");
+
+        $pdfResponse
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+        $this->assertTrue(str_starts_with($pdfResponse->getContent(), '%PDF-'));
+
+        $excelResponse = $this->actingAs($admin)
+            ->get("http://demo.localhost/app/reports/export?type=income&format=excel&from={$from}&to={$to}");
+
+        $excelResponse
+            ->assertOk()
+            ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $this->assertStringContainsString('.xlsx', (string) $excelResponse->headers->get('content-disposition'));
+        $this->assertTrue(str_starts_with($excelResponse->getContent(), 'PK'));
+
+        $tmpXlsx = tempnam(sys_get_temp_dir(), 'test_xlsx_');
+        file_put_contents($tmpXlsx, $excelResponse->getContent());
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($tmpXlsx) === true);
+        $sheetXml = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
+        $zip->close();
+        @unlink($tmpXlsx);
+
+        $this->assertStringContainsString('<cols>', $sheetXml);
+        $this->assertStringContainsString('customWidth="1"', $sheetXml);
+        $this->assertStringContainsString('REPORTE DE INGRESOS CONSOLIDADOS', $sheetXml);
+        $this->assertStringContainsString('REC-2026-00901', $sheetXml);
+
+        foreach (['expenses', 'balance', 'pos_sales', 'debtors', 'members', 'attendance'] as $type) {
+            $res = $this->actingAs($admin)
+                ->get("http://demo.localhost/app/reports/export?type={$type}&format=pdf&from={$from}&to={$to}");
+            $res->assertOk()->assertHeader('content-type', 'application/pdf');
+        }
+    }
+
     private function plan(array $attributes = []): Plan
     {
         return Plan::create(array_merge([

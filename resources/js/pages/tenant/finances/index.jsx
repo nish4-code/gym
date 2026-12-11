@@ -89,6 +89,7 @@ export default function FinancesIndex({
     const [expenseOpen, setExpenseOpen] = useState(false);
     const [confirmDeleteExpense, setConfirmDeleteExpense] = useState(null);
     const [activeTab, setActiveTab] = useState(filters.view === 'year' ? 'annual' : 'expenses');
+    const [hoveredMonth, setHoveredMonth] = useState(null);
 
     const form = useForm({
         category: 'staff',
@@ -334,89 +335,192 @@ export default function FinancesIndex({
             </div>
 
             {activeTab === 'annual' && (
-                <div className="mt-4 overflow-hidden rounded-xl border bg-card">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
-                        <div>
-                            <p className="flex items-center gap-2 text-sm font-semibold">
-                                <BarChart3 className="size-4 text-primary" />
-                                Resumen anual {filters.year} (mes a mes)
-                            </p>
-                            <p className="mt-0.5 text-xs text-muted-foreground">
-                                Comparativa de ingresos, gastos, personal y utilidad neta de enero a diciembre.
-                            </p>
-                        </div>
-                        <Badge variant="outline">12 meses</Badge>
-                    </div>
-                    <div className="overflow-x-auto px-4 py-3">
-                        <table className="w-full text-xs sm:text-sm">
-                            <thead>
-                                <tr className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
-                                    <th className="pb-2.5 pr-3 font-medium">Mes</th>
-                                    <th className="pb-2.5 pr-3 font-medium">Ingresos</th>
-                                    <th className="pb-2.5 pr-3 font-medium">Gastos</th>
-                                    <th className="pb-2.5 pr-3 font-medium">Personal</th>
-                                    <th className="pb-2.5 pr-3 font-medium">Neto</th>
-                                    <th className="hidden pb-2.5 font-medium md:table-cell">Comparativa</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {annual_series.map((row) => {
-                                    const incomePct = Math.round((row.income_cents / maxAnnualValue) * 100);
-                                    const expensePct = Math.round((row.expenses_cents / maxAnnualValue) * 100);
+                <div className="mt-4 space-y-4">
+                    {(() => {
+                        const activeMonth =
+                            hoveredMonth !== null
+                                ? annual_series[hoveredMonth]
+                                : [...annual_series].reverse().find((r) => r.income_cents > 0 || r.expenses_cents > 0) ??
+                                  annual_series[annual_series.length - 1];
+                        const annualTotalIncome = annual_series.reduce((sum, r) => sum + r.income_cents, 0);
+                        const annualTotalExpenses = annual_series.reduce((sum, r) => sum + r.expenses_cents, 0);
+                        const annualTotalStaff = annual_series.reduce((sum, r) => sum + r.staff_expenses_cents, 0);
+                        const annualTotalNet = annualTotalIncome - annualTotalExpenses;
+                        const maxAbsNet = Math.max(
+                            100,
+                            ...annual_series.map((r) => Math.abs(r.net_cents)),
+                        );
 
-                                    return (
-                                        <tr key={row.period} className="border-b last:border-0">
-                                            <td className="py-2 pr-3 font-medium">
+                        return (
+                            <>
+                                <div className="overflow-hidden rounded-xl border bg-card p-5">
+                                    <div className="flex flex-wrap items-start justify-between gap-3">
+                                        <div>
+                                            <p className="flex items-center gap-2 text-sm font-semibold">
+                                                <BarChart3 className="size-4 text-primary" />
+                                                Ingresos vs gastos {filters.year}
+                                            </p>
+                                            <p className="mt-0.5 text-xs text-muted-foreground">
+                                                Pasa el cursor sobre un mes para ver el detalle o haz clic para ver sus gastos.
+                                            </p>
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-3 text-xs">
+                                            <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                                                <span className="size-2.5 rounded-xs bg-emerald-500" />
+                                                Ingresos
+                                            </span>
+                                            <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                                                <span className="size-2.5 rounded-xs bg-rose-400" />
+                                                Gastos
+                                            </span>
+                                            <Badge variant="outline">
+                                                Anual: {formatCurrency(annualTotalNet)}
+                                            </Badge>
+                                        </div>
+                                    </div>
+
+                                    {activeMonth && (
+                                        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1.5 rounded-lg bg-muted/40 px-3.5 py-2.5 text-xs">
+                                            <span className="font-semibold text-foreground">
+                                                {activeMonth.label} {filters.year}
+                                            </span>
+                                            <span className="text-emerald-700 dark:text-emerald-400">
+                                                Ingresos: <strong>{formatCurrency(activeMonth.income_cents)}</strong>
+                                            </span>
+                                            <span className="text-rose-700 dark:text-rose-400">
+                                                Gastos: <strong>{formatCurrency(activeMonth.expenses_cents)}</strong>
+                                            </span>
+                                            <span className="text-muted-foreground">
+                                                Personal: <strong className="text-foreground">{formatCurrency(activeMonth.staff_expenses_cents)}</strong>
+                                            </span>
+                                            <span className="text-muted-foreground">
+                                                Neto:{' '}
+                                                <strong
+                                                    className={cn(
+                                                        activeMonth.net_cents >= 0
+                                                            ? 'text-foreground'
+                                                            : 'text-destructive',
+                                                    )}
+                                                >
+                                                    {formatCurrency(activeMonth.net_cents)}
+                                                </strong>
+                                            </span>
+                                        </div>
+                                    )}
+
+                                    <div className="mt-5 grid grid-cols-12 items-end gap-1.5 pt-2 sm:gap-2.5">
+                                        {annual_series.map((row, index) => {
+                                            const incomePct =
+                                                row.income_cents > 0
+                                                    ? Math.max(5, Math.round((row.income_cents / maxAnnualValue) * 100))
+                                                    : 2;
+                                            const expensePct =
+                                                row.expenses_cents > 0
+                                                    ? Math.max(5, Math.round((row.expenses_cents / maxAnnualValue) * 100))
+                                                    : 0;
+                                            const isHovered = hoveredMonth === index;
+
+                                            return (
                                                 <button
+                                                    key={row.period}
                                                     type="button"
+                                                    onMouseEnter={() => setHoveredMonth(index)}
+                                                    onMouseLeave={() => setHoveredMonth(null)}
                                                     onClick={() => {
                                                         setActiveTab('expenses');
                                                         navigate({ view: 'month', period: row.period });
                                                     }}
-                                                    className="hover:text-primary hover:underline"
+                                                    className={cn(
+                                                        'flex h-52 flex-col items-center justify-end rounded-lg px-0.5 pt-2 transition-colors',
+                                                        isHovered ? 'bg-muted/60' : 'hover:bg-muted/35',
+                                                    )}
+                                                    title={`${row.label}: Ingresos ${formatCurrency(row.income_cents)} · Gastos ${formatCurrency(row.expenses_cents)}`}
                                                 >
-                                                    {row.label}
+                                                    <div className="flex h-40 w-full items-end justify-center gap-1">
+                                                        <div
+                                                            style={{ height: `${incomePct}%` }}
+                                                            className={cn(
+                                                                'w-2.5 rounded-t-sm transition-all sm:w-3.5',
+                                                                row.income_cents > 0 ? 'bg-emerald-500' : 'bg-muted',
+                                                            )}
+                                                        />
+                                                        <div
+                                                            style={{ height: `${expensePct}%` }}
+                                                            className="w-2.5 rounded-t-sm bg-rose-400 transition-all sm:w-3.5"
+                                                        />
+                                                    </div>
+                                                    <span className="mt-2 text-[11px] font-medium text-muted-foreground">
+                                                        {row.label}
+                                                    </span>
                                                 </button>
-                                            </td>
-                                            <td className="py-2 pr-3 font-medium text-emerald-600 dark:text-emerald-400">
-                                                {formatCurrency(row.income_cents)}
-                                            </td>
-                                            <td className="py-2 pr-3 text-amber-700 dark:text-amber-300">
-                                                {formatCurrency(row.expenses_cents)}
-                                            </td>
-                                            <td className="py-2 pr-3 text-muted-foreground">
-                                                {formatCurrency(row.staff_expenses_cents)}
-                                            </td>
-                                            <td
-                                                className={cn(
-                                                    'py-2 pr-3 font-semibold',
-                                                    row.net_cents >= 0 ? 'text-foreground' : 'text-destructive',
-                                                )}
-                                            >
-                                                {formatCurrency(row.net_cents)}
-                                            </td>
-                                            <td className="hidden w-40 py-2 md:table-cell">
-                                                <div className="space-y-1">
-                                                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                                                        <div
-                                                            className="h-full rounded-full bg-emerald-500"
-                                                            style={{ width: `${incomePct}%` }}
-                                                        />
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+
+                                <div className="overflow-hidden rounded-xl border bg-card p-5">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <div>
+                                            <p className="text-sm font-semibold">Utilidad neta mensual ({filters.year})</p>
+                                            <p className="mt-0.5 text-xs text-muted-foreground">
+                                                Ingresos totales {formatCurrency(annualTotalIncome)} · Gastos{' '}
+                                                {formatCurrency(annualTotalExpenses)} (Personal{' '}
+                                                {formatCurrency(annualTotalStaff)})
+                                            </p>
+                                        </div>
+                                        <span
+                                            className={cn(
+                                                'text-sm font-bold',
+                                                annualTotalNet >= 0
+                                                    ? 'text-emerald-600 dark:text-emerald-400'
+                                                    : 'text-destructive',
+                                            )}
+                                        >
+                                            Neto {formatCurrency(annualTotalNet)}
+                                        </span>
+                                    </div>
+
+                                    <div className="mt-5 grid grid-cols-12 gap-1.5 sm:gap-2.5">
+                                        {annual_series.map((row) => {
+                                            const pct = Math.min(
+                                                100,
+                                                Math.max(row.net_cents !== 0 ? 10 : 0, Math.round((Math.abs(row.net_cents) / maxAbsNet) * 100)),
+                                            );
+                                            const positive = row.net_cents >= 0;
+
+                                            return (
+                                                <div
+                                                    key={row.period}
+                                                    className="flex flex-col items-center"
+                                                    title={`${row.label}: Neto ${formatCurrency(row.net_cents)}`}
+                                                >
+                                                    <div className="flex h-20 w-full items-end justify-center border-b border-border pb-0.5">
+                                                        {positive && row.net_cents > 0 && (
+                                                            <div
+                                                                style={{ height: `${pct}%` }}
+                                                                className="w-3 rounded-t-sm bg-emerald-500 sm:w-5"
+                                                            />
+                                                        )}
                                                     </div>
-                                                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                                                        <div
-                                                            className="h-full rounded-full bg-amber-500"
-                                                            style={{ width: `${expensePct}%` }}
-                                                        />
+                                                    <div className="flex h-20 w-full items-start justify-center pt-0.5">
+                                                        {!positive && (
+                                                            <div
+                                                                style={{ height: `${pct}%` }}
+                                                                className="w-3 rounded-b-sm bg-rose-400 sm:w-5"
+                                                            />
+                                                        )}
                                                     </div>
+                                                    <span className="mt-1.5 text-[11px] font-medium text-muted-foreground">
+                                                        {row.label}
+                                                    </span>
                                                 </div>
-                                            </td>
-                                        </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
-                    </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            </>
+                        );
+                    })()}
                 </div>
             )}
 

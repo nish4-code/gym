@@ -19,6 +19,8 @@ import {
     Receipt,
     RefreshCw,
     ShieldAlert,
+    ShieldBan,
+    ShieldCheck,
     Trash2,
     User,
     UserCheck,
@@ -328,6 +330,8 @@ export default function MemberShow({
 }) {
     const [deleteConfirm, setDeleteConfirm] = useState(false);
     const [cancelConfirm, setCancelConfirm] = useState(false);
+    const [blockConfirm, setBlockConfirm] = useState(false);
+    const [activeSection, setActiveSection] = useState('membership');
     const [membershipOpen, setMembershipOpen] = useState(false);
     const [companionSlots, setCompanionSlots] = useState([]);
 
@@ -457,27 +461,72 @@ export default function MemberShow({
         router.delete(`/app/members/${member.id}`);
     };
 
+    const toggleBlockMember = () => {
+        router.patch(
+            `/app/members/${member.id}/toggle-block`,
+            {},
+            {
+                preserveScroll: true,
+                onFinish: () => setBlockConfirm(false),
+            },
+        );
+    };
+
+    const initials = (member.full_name || 'CL')
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => part[0])
+        .join('')
+        .toUpperCase();
+
     return (
         <TenantLayout>
             <Head title={member.full_name} />
 
-            <Button variant="ghost" size="sm" asChild className="mb-4 -ml-2">
-                <Link href="/app/members">
-                    <ArrowLeft className="size-4" />
+            <div className="mb-3">
+                <Link
+                    href="/app/members"
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                >
+                    <ArrowLeft className="size-3.5" />
                     Volver a clientes
                 </Link>
-            </Button>
+            </div>
 
-            <PageHeader
-                icon={User}
-                eyebrow="Ficha del cliente"
-                title={member.full_name}
-                description={`${member.access_code ? `Código #${member.access_code} · ` : ''}${member.document_type_label} ${member.document_number}${member.email ? ` - ${member.email}` : ''}`}
-                meta={<MemberStatusBadge status={member.status} label={member.status_label} />}
-                actions={
-                    <>
+            <div className="overflow-hidden rounded-2xl border bg-card">
+                <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-5">
+                    <div className="flex min-w-0 items-center gap-3.5">
+                        <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-base font-bold text-primary">
+                            {initials}
+                        </div>
+                        <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <h1 className="truncate text-xl font-semibold tracking-tight">{member.full_name}</h1>
+                                <MemberStatusBadge status={member.status} label={member.status_label} />
+                            </div>
+                            <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                                {[
+                                    member.access_code ? `#${member.access_code}` : null,
+                                    `${member.document_type_label} ${member.document_number}`,
+                                    member.phone || null,
+                                    member.email || null,
+                                ]
+                                    .filter(Boolean)
+                                    .join(' · ')}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                        {can_manage_memberships && plans.length > 0 && (
+                            <Button size="sm" onClick={() => openRenewModal()}>
+                                <RefreshCw className="size-4" />
+                                {current_membership || last_membership ? 'Renovar plan' : 'Asignar plan'}
+                            </Button>
+                        )}
                         {can_view_billing && (
-                            <Button variant="outline" asChild>
+                            <Button variant="outline" size="sm" asChild>
                                 <Link href={`/app/invoices?member_id=${member.id}`}>
                                     <Receipt className="size-4" />
                                     Recibos
@@ -485,18 +534,34 @@ export default function MemberShow({
                             </Button>
                         )}
                         {can_update && (
-                            <Button variant="outline" asChild>
-                                <Link href={`/app/members/${member.id}/edit`}>
-                                    <Pencil className="size-4" />
-                                    Editar
-                                </Link>
-                            </Button>
-                        )}
-                        {can_manage_memberships && plans.length > 0 && (
-                            <Button onClick={() => openRenewModal()}>
-                                <RefreshCw className="size-4" />
-                                {current_membership || last_membership ? 'Renovar suscripción' : 'Asignar plan'}
-                            </Button>
+                            <>
+                                <Button variant="outline" size="icon" asChild>
+                                    <Link
+                                        href={`/app/members/${member.id}/edit`}
+                                        aria-label="Editar cliente"
+                                        title="Editar cliente"
+                                    >
+                                        <Pencil className="size-4" />
+                                    </Link>
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    size="icon"
+                                    onClick={() => setBlockConfirm(true)}
+                                    aria-label={member.status === 'active' ? 'Bloquear acceso' : 'Desbloquear acceso'}
+                                    title={
+                                        member.status === 'active'
+                                            ? 'Bloquear acceso en asistencia'
+                                            : 'Desbloquear acceso en asistencia'
+                                    }
+                                >
+                                    {member.status === 'active' ? (
+                                        <ShieldBan className="size-4 text-amber-600 dark:text-amber-400" />
+                                    ) : (
+                                        <ShieldCheck className="size-4 text-emerald-600 dark:text-emerald-400" />
+                                    )}
+                                </Button>
+                            </>
                         )}
                         {can_delete && (
                             <Button
@@ -509,41 +574,56 @@ export default function MemberShow({
                                 <Trash2 className="size-4 text-destructive" />
                             </Button>
                         )}
-                    </>
-                }
-            />
-
-            {member.pending_balance_cents > 0 && (
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3">
-                    <div className="flex items-center gap-2.5">
-                        <AlertTriangle className="size-4 shrink-0 text-destructive" />
-                        <div>
-                            <p className="text-sm font-semibold text-destructive">
-                                Saldo pendiente: {formatCurrency(member.pending_balance_cents)}
-                            </p>
-                            {member.notes && (
-                                <p className="text-xs text-muted-foreground">{member.notes}</p>
-                            )}
-                        </div>
                     </div>
-                    {can_view_billing && (
-                        <Button size="sm" variant="outline" asChild>
-                            <Link href={`/app/invoices?search=${encodeURIComponent(member.document_number)}`}>
-                                <Receipt className="size-4" />
-                                Ver recibos pendientes
-                            </Link>
-                        </Button>
-                    )}
                 </div>
-            )}
 
-            <div className="mt-5 grid gap-4 xl:grid-cols-3">
-                <div className="space-y-4 xl:col-span-2">
-                    <div className="overflow-hidden rounded-xl border bg-card">
-                        <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+                {member.pending_balance_cents > 0 && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-destructive/20 bg-destructive/5 px-5 py-2.5">
+                        <div className="flex items-center gap-2 text-xs font-medium text-destructive">
+                            <AlertTriangle className="size-4 shrink-0" />
+                            <span>Saldo pendiente: {formatCurrency(member.pending_balance_cents)}</span>
+                        </div>
+                        {can_view_billing && (
+                            <Button size="sm" variant="destructive" asChild>
+                                <Link href={`/app/invoices?member_id=${member.id}`}>Cobrar ahora</Link>
+                            </Button>
+                        )}
+                    </div>
+                )}
+
+                <div className="flex gap-1 border-t px-5">
+                    {[
+                        { id: 'membership', label: 'Resumen' },
+                        { id: 'attendance', label: 'Asistencia' },
+                        { id: 'history', label: `Historial (${history.length})` },
+                    ].map((tab) => (
+                        <button
+                            key={tab.id}
+                            type="button"
+                            onClick={() => setActiveSection(tab.id)}
+                            className={cn(
+                                'relative px-3.5 py-3 text-xs font-medium transition-colors',
+                                activeSection === tab.id
+                                    ? 'text-foreground'
+                                    : 'text-muted-foreground hover:text-foreground',
+                            )}
+                        >
+                            {tab.label}
+                            {activeSection === tab.id && (
+                                <span className="absolute inset-x-0 bottom-0 h-0.5 bg-primary" />
+                            )}
+                        </button>
+                    ))}
+                </div>
+            </div>
+
+            {activeSection === 'membership' && (
+                <div className="mt-5 grid gap-4 lg:grid-cols-12">
+                    <div className="overflow-hidden rounded-xl border bg-card lg:col-span-7">
+                        <div className="flex items-center justify-between gap-3 border-b px-5 py-3.5">
                             <div className="flex items-center gap-2">
                                 <CreditCard className="size-4 text-primary" />
-                                <p className="text-sm font-semibold">Membresía</p>
+                                <p className="text-sm font-semibold">Suscripción actual</p>
                                 {current_membership && (
                                     <MembershipStatusBadge
                                         status={current_membership.status}
@@ -559,57 +639,44 @@ export default function MemberShow({
                                     onClick={() => setCancelConfirm(true)}
                                 >
                                     <Trash2 className="size-3.5" />
-                                    Anular plan
+                                    Anular
                                 </Button>
                             )}
                         </div>
-                        <div className="p-4">
+                        <div className="p-5">
                             {current_membership ? (
                                 <div className="space-y-4">
-                                    <dl className="grid gap-3 sm:grid-cols-4">
-                                        <div className="rounded-lg border bg-muted/25 p-3">
-                                            <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">Plan</dt>
-                                            <dd className="mt-1 text-sm font-semibold">
-                                                {current_membership.plan_name}
-                                            </dd>
-                                            <dd className="text-xs text-muted-foreground">
-                                                {formatCurrency(current_membership.price_cents)}
-                                            </dd>
-                                        </div>
-                                        <div className="rounded-lg border bg-muted/25 p-3">
-                                            <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">Inicio</dt>
-                                            <dd className="mt-1 text-sm font-semibold">
-                                                {formatDate(current_membership.starts_on)}
-                                            </dd>
-                                        </div>
-                                        <div className="rounded-lg border bg-muted/25 p-3">
-                                            <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">Vence</dt>
-                                            <dd className="mt-1 text-sm font-semibold">
+                                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                                        <div>
+                                            <p className="text-lg font-semibold">{current_membership.plan_name}</p>
+                                            <p className="text-xs text-muted-foreground">
+                                                Del {formatDate(current_membership.starts_on)} al{' '}
                                                 {formatDate(current_membership.ends_on)}
-                                            </dd>
+                                            </p>
                                         </div>
-                                        <div className="rounded-lg border bg-muted/25 p-3">
-                                            <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">Restan</dt>
-                                            <dd className="mt-1 text-sm font-semibold text-primary">
+                                        <div className="text-right">
+                                            <p className="text-lg font-bold">
+                                                {formatCurrency(current_membership.price_cents)}
+                                            </p>
+                                            <p className="text-xs font-medium text-primary">
                                                 {current_membership.days_left}{' '}
-                                                {current_membership.days_left === 1 ? 'día' : 'días'}
-                                            </dd>
+                                                {current_membership.days_left === 1 ? 'día restante' : 'días restantes'}
+                                            </p>
                                         </div>
-                                    </dl>
+                                    </div>
 
                                     {current_membership.covered_by && (
                                         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/25 bg-primary/5 px-3.5 py-2.5 text-xs">
                                             <div className="flex items-center gap-2">
                                                 <Users className="size-4 text-primary" />
                                                 <span>
-                                                    Incluido en promoción pagada por{' '}
+                                                    Promoción pagada por{' '}
                                                     <Link
                                                         href={`/app/members/${current_membership.covered_by.id}`}
                                                         className="font-semibold text-primary hover:underline"
                                                     >
                                                         {current_membership.covered_by.full_name}
                                                     </Link>
-                                                    . Un solo pago cubre a ambos.
                                                 </span>
                                             </div>
                                             <Badge variant="outline">Pago compartido</Badge>
@@ -620,7 +687,7 @@ export default function MemberShow({
                                         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/25 bg-primary/5 px-3.5 py-2.5 text-xs">
                                             <div className="flex flex-wrap items-center gap-1.5">
                                                 <Users className="size-4 text-primary" />
-                                                <span>Promoción compartida con:</span>
+                                                <span>Comparte promoción con:</span>
                                                 {current_membership.companions.map((companion, index) => (
                                                     <span key={companion.id}>
                                                         {index > 0 && ', '}
@@ -632,9 +699,6 @@ export default function MemberShow({
                                                         </Link>
                                                     </span>
                                                 ))}
-                                                <span className="text-muted-foreground">
-                                                    (al pagar el recibo quedan cubiertos ambos).
-                                                </span>
                                             </div>
                                             <Badge variant="outline">Pago único</Badge>
                                         </div>
@@ -644,52 +708,47 @@ export default function MemberShow({
                                         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/35 bg-amber-500/10 p-3.5">
                                             <div>
                                                 <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
-                                                    Suscripción proxima a vencer
+                                                    Próxima a vencer
                                                 </p>
                                                 <p className="text-xs text-muted-foreground">
-                                                    Puedes renovar desde el {formatDate(default_starts_on)} sin perder
-                                                    días vigentes.
+                                                    Renueva desde el {formatDate(default_starts_on)} sin perder días.
                                                 </p>
                                             </div>
                                             <div className="flex flex-wrap items-center gap-2">
                                                 {previousPlan && (
                                                     <Button size="sm" onClick={quickRenewSamePlan}>
                                                         <RefreshCw className="size-3.5" />
-                                                        Renovar {previousPlan.name} ({formatCurrency(previousPlan.price_cents)})
+                                                        Renovar {previousPlan.name}
                                                     </Button>
                                                 )}
                                                 <Button size="sm" variant="outline" onClick={() => openRenewModal()}>
-                                                    Escoger otro plan
+                                                    Otro plan
                                                 </Button>
                                             </div>
                                         </div>
                                     )}
                                 </div>
                             ) : last_membership ? (
-                                <div className="rounded-xl border border-rose-500/30 bg-rose-500/8 p-4">
-                                    <div className="flex flex-wrap items-start justify-between gap-3">
+                                <div className="space-y-3">
+                                    <div className="flex items-center justify-between gap-2">
                                         <div>
-                                            <p className="text-sm font-semibold text-rose-700 dark:text-rose-300">
-                                                Suscripción vencida
-                                            </p>
-                                            <p className="mt-0.5 text-xs text-muted-foreground">
-                                                Plan anterior: <strong className="text-foreground">{last_membership.plan_name}</strong> ·
-                                                Vencio el {formatDate(last_membership.ends_on)}.
+                                            <p className="text-sm font-semibold text-destructive">Suscripción vencida</p>
+                                            <p className="text-xs text-muted-foreground">
+                                                Último plan: <strong className="text-foreground">{last_membership.plan_name}</strong> ·
+                                                Venció el {formatDate(last_membership.ends_on)}.
                                             </p>
                                         </div>
                                         <Badge variant="destructive">Vencida</Badge>
                                     </div>
                                     {can_manage_memberships && plans.length > 0 && (
-                                        <div className="mt-4 flex flex-wrap items-center gap-2">
+                                        <div className="flex flex-wrap gap-2 pt-1">
                                             {previousPlan && (
                                                 <Button size="sm" onClick={quickRenewSamePlan}>
                                                     <RefreshCw className="size-3.5" />
-                                                    Usar mismo plan ({previousPlan.name} ·{' '}
-                                                    {formatCurrency(previousPlan.price_cents)})
+                                                    Renovar {previousPlan.name} ({formatCurrency(previousPlan.price_cents)})
                                                 </Button>
                                             )}
                                             <Button size="sm" variant="outline" onClick={() => openRenewModal()}>
-                                                <CreditCard className="size-3.5" />
                                                 Escoger otro plan
                                             </Button>
                                         </div>
@@ -698,131 +757,132 @@ export default function MemberShow({
                             ) : (
                                 <EmptyState
                                     icon={CreditCard}
-                                    title="El cliente no tiene una membresía vigente"
-                                    description={
-                                        can_manage_memberships && plans.length > 0
-                                            ? 'Asigna un plan desde el boton superior para activar su acceso.'
-                                            : 'Cuando se asigne una membresía aparecera aquí.'
-                                    }
+                                    title="Sin membresía vigente"
+                                    description="Usa el botón superior para asignar un plan a este cliente."
                                 />
                             )}
                         </div>
                     </div>
 
-                    <AttendanceCalendarCard memberId={member.id} calendar={attendance_calendar} />
-
-                    <div className="overflow-hidden rounded-xl border bg-card">
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
-                            <div>
-                                <p className="flex items-center gap-2 text-sm font-semibold">
-                                    <History className="size-4 text-primary" />
-                                    Historial de membresías
-                                </p>
-                                <p className="mt-0.5 text-xs text-muted-foreground">
-                                    Todas las membresías registradas para este cliente.
-                                </p>
-                            </div>
-                            <span className="text-xs text-muted-foreground">{history.length} registros</span>
+                    <div className="overflow-hidden rounded-xl border bg-card lg:col-span-5">
+                        <div className="border-b px-5 py-3.5">
+                            <p className="text-sm font-semibold">Información personal</p>
                         </div>
-
-                        {history.length === 0 ? (
-                            <div className="p-4">
-                                <EmptyState
-                                    icon={History}
-                                    title="Todavía no hay membresías registradas"
-                                    description="Las membresías asignadas se listaran en este historial."
-                                />
+                        <dl className="divide-y px-5 text-sm">
+                            <div className="flex items-center justify-between gap-3 py-3">
+                                <dt className="text-xs text-muted-foreground">Documento</dt>
+                                <dd className="font-medium">
+                                    {member.document_type_label} {member.document_number}
+                                </dd>
                             </div>
-                        ) : (
-                            <div className="overflow-x-auto px-4 py-3">
-                                <table className="w-full text-sm">
-                                    <thead>
-                                        <tr className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
-                                            <th className="pb-3 pr-4 font-medium">Plan</th>
-                                            <th className="pb-3 pr-4 font-medium">Inicio</th>
-                                            <th className="pb-3 pr-4 font-medium">Fin</th>
-                                            <th className="pb-3 pr-4 font-medium">Importe</th>
-                                            <th className="pb-3 font-medium">Estado</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {history.map((item) => (
-                                            <tr key={item.id} className="border-b last:border-0">
-                                                <td className="py-3 pr-4 font-medium">{item.plan_name}</td>
-                                                <td className="py-3 pr-4 text-muted-foreground">
-                                                    {formatDate(item.starts_on)}
-                                                </td>
-                                                <td className="py-3 pr-4 text-muted-foreground">
-                                                    {formatDate(item.ends_on)}
-                                                </td>
-                                                <td className="py-3 pr-4 text-muted-foreground">
-                                                    {formatCurrency(item.price_cents)}
-                                                </td>
-                                                <td className="py-3">
-                                                    <MembershipStatusBadge
-                                                        status={item.status}
-                                                        label={item.status_label}
-                                                    />
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
+                            <div className="flex items-center justify-between gap-3 py-3">
+                                <dt className="text-xs text-muted-foreground">Teléfono</dt>
+                                <dd className="font-medium">{member.phone || '-'}</dd>
                             </div>
-                        )}
-                    </div>
-                </div>
-
-                <div className="space-y-4">
-                    <div className="overflow-hidden rounded-xl border bg-card">
-                        <div className="border-b px-4 py-3">
-                            <p className="text-sm font-semibold">Datos del cliente</p>
-                        </div>
-                        <div className="divide-y">
-                            <div className="space-y-3.5 p-4">
-                                <DataRow icon={Mail} label="Correo" value={member.email} />
-                                <DataRow icon={Phone} label="Teléfono" value={member.phone} />
-                                <DataRow icon={MapPin} label="Dirección" value={member.address} />
-                                <DataRow
-                                    icon={CalendarDays}
-                                    label="Nacimiento"
-                                    value={member.birthdate ? formatDate(member.birthdate) : null}
-                                />
+                            <div className="flex items-center justify-between gap-3 py-3">
+                                <dt className="text-xs text-muted-foreground">Correo</dt>
+                                <dd className="truncate font-medium">{member.email || '-'}</dd>
                             </div>
+                            {member.address && (
+                                <div className="flex items-center justify-between gap-3 py-3">
+                                    <dt className="text-xs text-muted-foreground">Dirección</dt>
+                                    <dd className="truncate font-medium">{member.address}</dd>
+                                </div>
+                            )}
+                            {member.birthdate && (
+                                <div className="flex items-center justify-between gap-3 py-3">
+                                    <dt className="text-xs text-muted-foreground">Nacimiento</dt>
+                                    <dd className="font-medium">{formatDate(member.birthdate)}</dd>
+                                </div>
+                            )}
                             {(member.emergency_contact_name || member.emergency_contact_phone) && (
-                                <div className="space-y-3 p-4">
-                                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                                        Contacto de emergencia
-                                    </p>
-                                    <DataRow
-                                        icon={AlertTriangle}
-                                        label="Persona"
-                                        value={member.emergency_contact_name}
-                                    />
-                                    <DataRow
-                                        icon={Phone}
-                                        label="Teléfono"
-                                        value={member.emergency_contact_phone}
-                                    />
+                                <div className="flex items-center justify-between gap-3 py-3">
+                                    <dt className="text-xs text-muted-foreground">Emergencia</dt>
+                                    <dd className="truncate font-medium">
+                                        {[member.emergency_contact_name, member.emergency_contact_phone]
+                                            .filter(Boolean)
+                                            .join(' · ')}
+                                    </dd>
                                 </div>
                             )}
-                            {member.notes && (
-                                <div className="p-4">
-                                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                                        Observaciones
-                                    </p>
-                                    <p className="mt-1.5 whitespace-pre-line text-sm text-muted-foreground">
-                                        {member.notes}
-                                    </p>
-                                </div>
-                            )}
-                            <div className="px-4 py-3 text-xs text-muted-foreground">
-                                Registro: {formatDate(member.joined_at)}
+                            <div className="flex items-center justify-between gap-3 py-3">
+                                <dt className="text-xs text-muted-foreground">Fecha de registro</dt>
+                                <dd className="font-medium">{formatDate(member.joined_at)}</dd>
                             </div>
-                        </div>
+                            {member.notes && (
+                                <div className="py-3">
+                                    <dt className="text-xs text-muted-foreground">Observaciones</dt>
+                                    <dd className="mt-1 whitespace-pre-line text-xs text-foreground">{member.notes}</dd>
+                                </div>
+                            )}
+                        </dl>
                     </div>
                 </div>
-            </div>
+            )}
+
+            {activeSection === 'attendance' && (
+                <div className="mt-5">
+                    <AttendanceCalendarCard memberId={member.id} calendar={attendance_calendar} />
+                </div>
+            )}
+
+            {activeSection === 'history' && (
+                <div className="mt-5 overflow-hidden rounded-xl border bg-card">
+                    <div className="flex items-center justify-between gap-2 border-b px-5 py-3.5">
+                        <p className="flex items-center gap-2 text-sm font-semibold">
+                            <History className="size-4 text-primary" />
+                            Historial de membresías
+                        </p>
+                        <Badge variant="outline">{history.length} registros</Badge>
+                    </div>
+
+                    {history.length === 0 ? (
+                        <div className="p-4">
+                            <EmptyState
+                                icon={History}
+                                title="Todavía no hay membresías registradas"
+                                description="Las membresías asignadas aparecerán aquí."
+                            />
+                        </div>
+                    ) : (
+                        <div className="overflow-x-auto px-5 py-3">
+                            <table className="w-full text-sm">
+                                <thead>
+                                    <tr className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
+                                        <th className="pb-3 pr-4 font-medium">Plan</th>
+                                        <th className="pb-3 pr-4 font-medium">Inicio</th>
+                                        <th className="pb-3 pr-4 font-medium">Fin</th>
+                                        <th className="pb-3 pr-4 font-medium">Importe</th>
+                                        <th className="pb-3 font-medium">Estado</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {history.map((item) => (
+                                        <tr key={item.id} className="border-b last:border-0">
+                                            <td className="py-3 pr-4 font-medium">{item.plan_name}</td>
+                                            <td className="py-3 pr-4 text-muted-foreground">
+                                                {formatDate(item.starts_on)}
+                                            </td>
+                                            <td className="py-3 pr-4 text-muted-foreground">
+                                                {formatDate(item.ends_on)}
+                                            </td>
+                                            <td className="py-3 pr-4 text-muted-foreground">
+                                                {formatCurrency(item.price_cents)}
+                                            </td>
+                                            <td className="py-3">
+                                                <MembershipStatusBadge
+                                                    status={item.status}
+                                                    label={item.status_label}
+                                                />
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </div>
+            )}
 
             <Dialog open={membershipOpen} onOpenChange={setMembershipOpen}>
                 <DialogContent className="sm:max-w-3xl">
@@ -1078,6 +1138,20 @@ export default function MemberShow({
                     )}
                 </DialogContent>
             </Dialog>
+            <ConfirmDialog
+                open={blockConfirm}
+                onOpenChange={setBlockConfirm}
+                title={member.status === 'active' ? 'Bloquear acceso del cliente' : 'Desbloquear acceso del cliente'}
+                description={
+                    member.status === 'active'
+                        ? `¿Bloquear a ${member.full_name}? Seguirá visible en el sistema con su historial y deudas, pero Asistencia le denegará el ingreso hasta que lo desbloquees.`
+                        : `¿Volver a habilitar el acceso al gimnasio para ${member.full_name}?`
+                }
+                confirmLabel={member.status === 'active' ? 'Sí, bloquear acceso' : 'Sí, desbloquear'}
+                variant={member.status === 'active' ? 'destructive' : 'default'}
+                onConfirm={toggleBlockMember}
+            />
+
             <ConfirmDialog
                 open={deleteConfirm}
                 onOpenChange={setDeleteConfirm}

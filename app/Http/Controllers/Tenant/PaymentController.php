@@ -33,9 +33,7 @@ class PaymentController extends Controller
             ]];
 
         $hasCash = collect($lines)->contains(fn (array $line) => $line['method'] === PaymentMethod::Cash->value);
-        $session = $hasCash
-            ? CashSession::where('status', CashSessionStatus::Open->value)->latest('opened_at')->first()
-            : null;
+        $session = $hasCash ? CashSession::openOrCurrent($user) : null;
 
         $createdPayments = DB::transaction(function () use ($data, $invoice, $lines, $session, $user) {
             $paidBefore = (int) $invoice->payments()->sum('amount_cents');

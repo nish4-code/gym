@@ -92,8 +92,14 @@ class TenantPosTest extends TestCase
             ->get('http://demo.localhost/app/pos')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('income_summary.today_pos_cents', 2000)
-                ->where('income_summary.month_pos_cents', 2000)
+                ->component('tenant/pos/index')
+                ->has('products', 2));
+
+        $this->actingAs($reception)
+            ->get('http://demo.localhost/app/pos/sales?method=mixed')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('tenant/pos/sales')
                 ->has('sales.data', 1));
     }
 

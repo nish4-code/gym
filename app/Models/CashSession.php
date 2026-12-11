@@ -5,6 +5,8 @@ namespace App\Models;
 use App\Enums\CashMovementType;
 use App\Enums\CashSessionStatus;
 use App\Models\Concerns\BelongsToTenant;
+use App\Support\AuditLogger;
+use App\Support\TenantContext;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -80,5 +82,30 @@ class CashSession extends Model
     public function expectedCents(): int
     {
         return $this->opening_cents + $this->incomeCents() - $this->expenseCents();
+    }
+
+    public static function openOrCurrent(?User $user = null): self
+    {
+        $session = self::where('status', CashSessionStatus::Open->value)
+            ->latest('opened_at')
+            ->first();
+
+        if ($session) {
+            return $session;
+        }
+
+        $session = self::create([
+            'opened_by' => $user?->id,
+            'opened_at' => now(),
+            'opening_cents' => 0,
+            'status' => CashSessionStatus::Open->value,
+            'notes' => 'Apertura automática al registrar movimiento en efectivo',
+        ]);
+
+        AuditLogger::log('cash_session.auto_opened', $session, [
+            'opening_cents' => 0,
+        ], TenantContext::get());
+
+        return $session;
     }
 }

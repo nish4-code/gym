@@ -95,6 +95,23 @@ class TenantReceiptsTest extends TestCase
             ->assertOk()
             ->assertHeader('content-type', 'application/pdf');
         $this->assertTrue(str_starts_with($posA4->getContent(), '%PDF-'));
+
+        $linksResponse = $this->actingAs($reception)
+            ->getJson("http://demo.localhost/app/receipts/pos/{$sale->id}/links")
+            ->assertOk()
+            ->assertJsonStructure(['ticket', 'a4']);
+
+        $signedTicketUrl = $linksResponse->json('ticket');
+        auth()->logout();
+
+        $publicPdf = $this->get($signedTicketUrl);
+        $publicPdf
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+        $this->assertTrue(str_starts_with($publicPdf->getContent(), '%PDF-'));
+
+        $this->get("http://demo.localhost/boleta/pos/{$sale->id}?format=ticket")
+            ->assertForbidden();
     }
 
     public function test_receipts_are_isolated_by_tenant(): void
